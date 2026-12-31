@@ -81,7 +81,7 @@ app/static/uploads/
 # -----------------------------
 # Local mock / seed tooling (never commit local credentials)
 # -----------------------------
-scripts/
+/scripts/
 
 
 # -----------------------------
