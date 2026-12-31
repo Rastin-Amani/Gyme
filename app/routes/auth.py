@@ -30,7 +30,7 @@ router = APIRouter(tags=["Authentication"])
 
 
 def _login_error(request: Request, tenant, message: str, status_code: int = 200):
-    """Re-render the login page with a visible error (the form is not HTMX)."""
+    """Re-render the login page with an inline error (the form is a full-page POST)."""
     return templates.TemplateResponse(
         request=request,
         name="pages/auth/login.html",

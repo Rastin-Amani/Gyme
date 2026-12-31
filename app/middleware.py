@@ -63,7 +63,7 @@ def _load_auth(pb, token: str):
 
 
 # ponytail: verified-token cache — a token is trusted for 30s after PB confirmed
-# it, so navigation/HTMX requests skip one PB roundtrip. Trade-off: revoked
+# it, so navigation and fetch requests skip one PB roundtrip. Trade-off: revoked
 # tokens and password changes take up to 30s to bite. Per-process; multi-instance
 # deploys just cache independently.
 _AUTH_TTL = 30.0
