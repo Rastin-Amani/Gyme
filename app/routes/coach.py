@@ -173,6 +173,12 @@ def coach_create(
             return flash_redirect("/coaches/new", str(ve), "error")
         pb = request.state.pb
 
+        from app.services.cloud import limit_error
+
+        limit_message = limit_error(pb, request.state.tenant, "coaches")
+        if limit_message:
+            return flash_redirect("/coaches/new", limit_message, "warning")
+
         user_result = create_user(
             pb=pb,
             tenant_id=tenant_id,

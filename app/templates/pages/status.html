@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block content %}
+    <div class="app-status-shell">
+        <div class="app-status-card">
+            <div class="app-status-top">
+                <div class="flex items-center gap-3">
+                    {% if tenant and tenant.logo %}
+                        {% set pb_url = request.state.pb.base_url.rstrip("/") %}
+                        <span class="app-avatar app-avatar-sm">
+                            <img
+                                src="{{ pb_url }}/api/files/{{ tenant.collection_id }}/{{ tenant.id }}/{{ tenant.logo }}?thumb=200x200f"
+                                alt="{{ tenant.name }}"
+                            />
+                        </span>
+                    {% else %}
+                        <span class="app-avatar" aria-hidden="true">
+                            {{ tenant.name[:1] if tenant else "G" }}
+                        </span>
+                    {% endif %}
+                    <div class="min-w-0">
+                        <p class="truncate text-sm font-semibold tracking-tight">{{ tenant.name if tenant else _("Gyme") }}</p>
+                        <p class="font-mono text-[0.6rem] uppercase tracking-[0.12em] text-muted-foreground">Gyme</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="app-status-body">
+                {% if access == "provisioning" %}
+                    <h1 class="app-status-title">{{ _("Setting up your gym") }}</h1>
+                    <p class="app-status-text">
+                        {{ _("Payment is confirmed and your workspace is being created. This page refreshes automatically.") }}
+                    </p>
+                    <div class="app-progress" role="progressbar" aria-label="{{ _("Setting up your gym") }}"></div>
+                {% elif access == "suspended" %}
+                    <h1 class="app-status-title">{{ _("This gym is temporarily unavailable") }}</h1>
+                    <p class="app-status-text">
+                        {{ _("The subscription is suspended. Your gym data is safe. An owner can update billing to restore access.") }}
+                    </p>
+                {% elif access == "cancelled" %}
+                    <h1 class="app-status-title">{{ _("Subscription cancelled") }}</h1>
+                    <p class="app-status-text">
+                        {{ _("This gym is closed, but its data has not been deleted. An owner can reopen billing to restore access.") }}
+                    </p>
+                {% elif access == "past_due" %}
+                    <h1 class="app-status-title">{{ _("Payment needs attention") }}</h1>
+                    <p class="app-status-text">
+                        {{ _("A recent subscription payment failed. The gym still works during the grace period; update billing to avoid suspension.") }}
+                    </p>
+                {% else %}
+                    <h1 class="app-status-title">{{ _("Gym not found") }}</h1>
+                    <p class="app-status-text">
+                        {{ _("This address is not connected to a Gyme gym. If you just signed up, check the address in your welcome email.") }}
+                    </p>
+                {% endif %}
+
+                {% if access in ["suspended", "cancelled", "past_due"] and billing_url %}
+                    <a class="btn-gyme btn-gyme-primary btn-gyme-block" href="{{ billing_url }}" rel="noopener">
+                        {{ _("Manage subscription") }}
+                    </a>
+                {% endif %}
+
+                {% if access == "unknown" %}
+                    <a class="btn-gyme btn-gyme-primary btn-gyme-block" href="https://gyme.cloud" rel="noopener">
+                        {{ _("Go to gyme.cloud") }}
+                    </a>
+                {% endif %}
+
+                <p class="text-xs text-muted-foreground">
+                    {{ _("Need help?") }}
+                    <a class="underline underline-offset-2" href="mailto:support@gyme.cloud">support@gyme.cloud</a>
+                </p>
+            </div>
+        </div>
+    </div>
+
+    {% if access == "provisioning" %}
+        <script>setTimeout(function () { window.location.reload(); }, 10000);</script>
+    {% endif %}
+{% endblock %}

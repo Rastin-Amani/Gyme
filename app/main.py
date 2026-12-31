@@ -22,7 +22,9 @@ from .routes.user import dashboard as user_dashboard
 from .routes.user import profile as user_profile
 from .routes.user import plan as user_plan
 from .routes import pwa
+from .routes import status as status_page
 from .templates import templates
+from app.services.cloud import MANAGED_CLOUD, CLOUD_BILLING_URL
 
 # logging config
 try:
@@ -91,6 +93,8 @@ def _asset_version() -> str:
 
 ASSET_VERSION = _asset_version()
 templates.env.globals["asset_version"] = ASSET_VERSION
+templates.env.globals["managed_cloud"] = MANAGED_CLOUD
+templates.env.globals["cloud_billing_url"] = CLOUD_BILLING_URL
 
 
 # static folder — serve pre-compressed .br/.gz siblings built by Vite
@@ -178,6 +182,7 @@ app.include_router(user_dashboard.router)
 app.include_router(user_profile.router)
 app.include_router(user_plan.router)
 app.include_router(pwa.router)
+app.include_router(status_page.router)
 
 
 @app.get("/locale/{code}", include_in_schema=False)

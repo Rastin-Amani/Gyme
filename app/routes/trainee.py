@@ -384,6 +384,12 @@ def trainee_create(
             if not re.match(r"^\d{4}-\d{2}-\d{2}$", str(birthdate)):
                 birthdate = None
 
+        from app.services.cloud import limit_error
+
+        limit_message = limit_error(pb, request.state.tenant, "trainees")
+        if limit_message:
+            return flash_redirect("/trainees/new", limit_message, "warning")
+
         # --- STEP 1: Create the Auth User ---
         user_result = create_user(
             pb=pb,

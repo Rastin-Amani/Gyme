@@ -11,6 +11,7 @@ from fastapi.responses import RedirectResponse, JSONResponse
 from structlog import get_logger
 
 from app.services.tenants import get_tenant_by_domain
+from app.services import cloud
 from app.pb import get_pb, PB_URL
 from app.logging_config import bind_request_context, clear_request_context
 from app.security import is_valid_host
@@ -36,6 +37,7 @@ PUBLIC_PATHS = [
     "/sw.js",  # Required for offline caching
     "/favicon.ico",
     "/locale",  # language switcher (cookie + redirect)
+    "/status",  # managed-cloud provisioning / billing status page
 ]
 
 IS_PROD = os.getenv("ENV", "dev").lower() == "production"
@@ -136,6 +138,17 @@ class TenantMiddleware(BaseHTTPMiddleware):
             tenant = await get_tenant_by_domain(host)
         request.state.tenant = tenant
         tenant_id = getattr(tenant, "id", None)
+
+        # ---- Managed-cloud tenant state ----
+        # Self-hosted deployments never set MANAGED_CLOUD, so tenant.status is
+        # ignored and the original behaviour is preserved.
+        access = cloud.tenant_access(tenant)
+        request.state.tenant_access = access
+        if not is_static and path not in ("/status", "/healthz"):
+            if cloud.MANAGED_CLOUD and tenant is None:
+                return RedirectResponse(url="/status", status_code=303)
+            if access in ("provisioning", "suspended", "cancelled"):
+                return RedirectResponse(url="/status", status_code=303)
 
         # Bind request context for all logs in this request
         bind_request_context(req_id=req_id, tenant_id=tenant_id)
