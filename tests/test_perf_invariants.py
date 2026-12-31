@@ -6,7 +6,9 @@ property, not just a speed one) or if pmap stops preserving order.
 Run: pytest -q
 """
 
-from app.pb import get_pb
+import datetime
+
+from app.pb import _fast_camel_to_snake, _fast_to_datetime, get_pb
 from app.utils import pmap
 
 
@@ -25,3 +27,14 @@ def test_pmap_preserves_order():
     assert pmap(lambda x: x * 2, [3, 1, 2]) == [6, 2, 4]
     assert pmap(lambda x: x, []) == []
     assert pmap(lambda x: x + 1, [1]) == [2]
+
+
+def test_fast_pb_record_decoders_preserve_sdk_values():
+    # PB timestamps (with fraction/Z) become naive datetimes; empty and
+    # non-datetime strings stay untouched exactly like the SDK helpers.
+    assert _fast_to_datetime("2026-12-20 01:02:03.000Z") == datetime.datetime(2026, 12, 20, 1, 2, 3)
+    assert _fast_to_datetime("") == ""
+    assert _fast_to_datetime("2026-12-01") == "2026-12-01"
+    assert _fast_camel_to_snake("collectionId") == "collection_id"
+    assert _fast_camel_to_snake("start_date") == "start_date"
+    assert _fast_camel_to_snake("collectionId", enabled=False) == "collectionId"
