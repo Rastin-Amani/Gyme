@@ -16,7 +16,7 @@ Multi-tenant gym coaching platform: each gym gets its own branded installable we
 
 ## Positioning
 
-Hostname-resolved tenant gyms with per-gym branding, PWA install, and server-rendered HTMX continuity (persistent shell, granular swaps) — not a generic fitness SaaS dashboard.
+Hostname-resolved tenant gyms with per-gym branding, PWA install, and server-rendered Jinja2 pages enhanced with small Svelte 5 islands — not a generic fitness SaaS dashboard.
 
 ## Operating Context
 
@@ -24,24 +24,24 @@ Coaches work on desktop/mobile between sessions; trainees check phones at the gy
 
 ## Capabilities and Constraints
 
-Routes: /dashboard, /trainees(+/new, /search, /filter), /plans(+templates), /coaches, /profile, /user/dashboard, /user/plans, /user/profile, /login, /locale. HTMX partial swaps into #page-content with hx-push-url; Alpine store `ui` owns sidebar/modal/tab/toast only — backend is source of truth. Constraints: UI/UX-only redesign; no Alpine changes; no new stack deps (DaisyUI + Tailwind + existing motion/mini only); no zoom/scale-up hover effects; preserve all hx-*, form names, i18n msgids, PocketBase contracts.
+Routes: /dashboard, /trainees(+/new, /search, /filter), /plans(+templates), /coaches, /profile, /user/dashboard, /user/plans, /user/profile, /login, /locale, /status. Full-page form posts redirect with one-shot flash toasts; native `<dialog>` modals load server-rendered partials; Svelte 5 islands hydrate rich fields, toasts and progress-log entry — the backend remains the source of truth. Constraints: preserve form names, i18n msgids and PocketBase contracts; Paper & Pine tokens in `frontend/src/app.css`; build assets with Vite from `frontend/`.
 
 ## Brand Commitments
 
-Slate Pine: "calm paper, deep pine". Canvas #FAFAF8/#F1F0EB, hairline #E4E2DA, ink #1A1E1C, pine #1C4A3C (only actionable color — owns CTAs, active states, focus, selection), stone #57534E secondary, moss #A3B18A accent used sparingly. System sans display 700/800 tight tracking (no webfont fetch). Flat: 1px hairlines, 12/16px radii, no shadows/gradients/glass, no pills except avatar/status/toggle. Hairline ledger rows, KPI strip, segmented pine tab rail. (Supersedes Caldera Evolved — see `docs/retheme-slate-pine.md`.)
+Paper & Pine: "quiet ledger, calm paper, deep pine". Paper #fbfbf8, card #ffffff, canvas #dfe4dd, ink #141916, pine #1a4a3b (the single action color — CTAs, active states, focus, selection), accent #e8eed6, sulfur #dbe6b4. Self-hosted Bricolage Grotesque (display), Schibsted Grotesk (body/UI) and IBM Plex Mono (labels), with Noto Sans Armenian fallback; media-query dark scheme. Flat: 1px hairlines, 2–3px radii, no gradients/glass; only transient overlays (menus/dialogs/toasts) cast shadows. Hairline ledger rows, KPI strip, segmented pine tab rail. Source of truth: `frontend/src/app.css` and `DESIGN.md`.
 
 ## Evidence on Hand
 
-Live templates under app/templates (base, layouts/dashboard, owner dashboard/trainees/plans/coaches/profile, user Today/plans/profile, login). Design tokens in app/static/main.css. No new copy claims; demonstration data stays synthetic.
+Live templates under app/templates (base, layouts/dashboard, owner dashboard/trainees/plans/coaches/profile, user Today/plans/profile, login, status). Design tokens in `frontend/src/app.css`; built assets in `app/static/`. No new copy claims; demonstration data stays synthetic.
 
 ## Product Principles
 
 1. Today-clarity first: the trainee's next action is visible in seconds.
 2. Server truth, instant feedback: every tap answers locally, settles from server.
 3. Flat forge: hierarchy from surface contrast and type, never shadows or zoom.
-4. One accent, one job: ember means actionable; everything else stays calm.
+4. One accent, one job: pine means actionable; everything else stays calm.
 5. Thumb-first: 44px targets, sticky actions, safe-area dock on every screen.
 
 ## Accessibility & Inclusion
 
-WCAG AA contrast (fog #6a6964 on limestone), visible ember focus rings, semantic tabs/lists/forms, keyboard-operable dock and modals, prefers-reduced-motion collapse, LTR-only locales.
+WCAG AA contrast, visible 2px focus rings, semantic tabs/lists/forms, keyboard-operable dock and native dialogs, prefers-reduced-motion and prefers-contrast handling, LTR-only locales.

@@ -1,10 +1,10 @@
 # 06 — Configuration & Deployment
 
 **Verification status:** based on `app/pb.py`, `app/main.py`,
-`logging_config.py`, `Dockerfile`, `.dockerignore`, `.gitignore`,
-`vite.config.js`, and the service-layer query code in the current repo.
-PocketBase-side settings (API rules, SMTP, backups) are instance
-configuration — not stored here — and are marked accordingly.
+`logging_config.py`, `app/services/cloud.py`, `Dockerfile`, `.dockerignore`,
+`.gitignore`, `frontend/vite.config.ts`, `pb_migrations/` and the service-layer
+query code in the current repo. PocketBase-side instance settings (SMTP,
+backups) are external configuration and are marked accordingly.
 
 ---
 
@@ -14,7 +14,9 @@ configuration — not stored here — and are marked accordingly.
 
 | Variable | Required | Default | Effect |
 | --- | --- | --- | --- |
-| `PB_URL` | effectively yes | `http://db.dev.gyme.cloud` | Base URL of the PocketBase instance used for **all** data access (`app/pb.py`). ⚠️ The default is the project's shared **dev** database over plain HTTP; any deployment that forgets this variable silently reads/writes that server |
+| `PB_URL` | yes in production | `http://127.0.0.1:8090` in dev; unset fails fast in production | Base URL of the PocketBase instance used for **all** data access (`app/pb.py`). Production refuses to start when it is unset; an `http://` URL logs a warning |
+| `MANAGED_CLOUD` | no | unset | Set to `1`/`true`/`yes` only for managed-cloud deployments. Enables tenant status gating and plan-limit enforcement. Self-hosted installs leave it unset and behave exactly as before |
+| `CLOUD_PORTAL_URL` | no | `https://app.gyme.cloud` | Base URL of Gyme-Cloud; owner billing links target `${CLOUD_PORTAL_URL}/dashboard/billing` |
 | `ENV` | no | `dev` | Any value other than exactly `production` behaves as dev. In production mode: Swagger docs + `/openapi.json` disabled, `/debug/*` router excluded (and its routes cleared defensively), structlog switches to JSON output |
 | `ALLOWED_HOSTS` | no | unset | When set (comma-separated), adds FastAPI's `TrustedHostMiddleware` with those hosts plus `localhost`/`127.0.0.1`/`testserver` in dev. In production without it, a warning is logged and no host validation is applied |
 
@@ -35,10 +37,31 @@ The `tenants` collection drives per-domain behavior and all branding:
 | `domain` | middleware | Exact hostname (without port) that maps requests to this gym. One record per served hostname |
 | `name` | header, login card, manifest | Display name ("Gym" fallback in UI) |
 | `logo` (file) | login, dashboard header, favicon redirect, manifest icons, iOS splash | Served via PocketBase thumbnails (`?thumb=…`) |
-| `theme` | `base.html` brand injection | Only `custom` changes rendering (enables the `brand_theme` CSS-variable block); the daisyUI theme itself is always `gyme` |
+| `theme` | `base.html` brand injection | Only `custom` changes rendering (enables the `brand_theme` CSS-variable block); the base design system is always Paper & Pine |
 | `brand_theme` | `base.html` `<style>` block when `theme == "custom"` | Map of CSS variable names → values (`_` rendered as `-`) |
 | `primary_color`, `brand_colors.base_100`, `brand_colors.base_content` | iOS splash generator | Splash background/text colors with sensible fallbacks |
+| `status` | `app/services/cloud.py`, middleware | Managed cloud only: `provisioning`, `active`, `past_due`, `suspended`, `cancelled`. Ignored unless `MANAGED_CLOUD` is on |
+| `plan_id` | `app/services/cloud.py` | Managed cloud only: `starter`, `pro`, `elite`; selects server-side trainee/coach limits |
+| `billing_interval`, `subscription_id` | owner profile | Display/sync fields written by Gyme-Cloud |
+| `signup_id`, `cloud_account_id` | Gyme-Cloud | Ownership keys used to make provisioning retries idempotent |
 | `is_main` | (no longer read by the app) | Previously flagged the tenant serving the marketing landing page; the app now always redirects `/` → app and hosts no landing page |
+
+### Managed cloud mode (`MANAGED_CLOUD=1`)
+
+Self-hosted installs ignore everything in this section.
+
+- **Status gating:** `provisioning` → `/status` (503, auto-refresh);
+  `suspended`/`cancelled` → `/status` (403); `past_due` → normal access with a
+  billing banner; unknown hosts → `/status` 404. Data is never deleted on
+  cancellation.
+- **Plan limits:** enforced server-side before creating trainees or coaches.
+  Starter 50 active trainees / 1 coach; Pro 200 / 5; Elite unlimited. Templates
+  and JavaScript are not the enforcement point.
+- **Billing link:** owners see “Manage subscription”, which opens
+  `${CLOUD_PORTAL_URL}/dashboard/billing`. This app never creates payment
+  sessions.
+- **Provisioning contract:** see the Gyme-Cloud repository,
+  `docs/provisioning-contract.md`.
 
 ### PocketBase collections required
 
@@ -62,9 +85,10 @@ long as filters like `tenant="..."` work):
 Operational notes:
 
 - The app authenticates end users against `users` and then performs all reads/
-  writes with that user's token. **Unverified / your responsibility:** API
-  rules must allow each role's expected operations (e.g. staff creating users,
-  reading tenants). The repo contains no rule definitions or migrations.
+  writes with that user's token. The collection schema and current API rules
+  ship in `pb_migrations/` (applied by PocketBase on startup when pointed at
+  that directory); review them and any instance-specific rule changes before
+  exposing PocketBase publicly.
 - There is no seed script. Minimum bootstrap = one `tenants` record matching a
   real hostname plus at least one owner account (create directly in PocketBase
   admin since the UI has no signup).
@@ -100,7 +124,8 @@ Therefore the Vite build products (`app/static/app.css`, `app/static/app.js`,
 a checkout builds as-is; after any Tailwind-class/template change run:
 
 ```bash
-npm ci && npm run build     # regenerates app/static/app.{css,js} + assets/
+npm --prefix frontend ci && npm run build
+# regenerates app/static/app.{css,js} + assets/ + .br/.gz siblings
 ```
 
 then commit the rebuilt assets (or add an asset-build step to your CI image
@@ -158,6 +183,9 @@ Notes:
 - [ ] `PB_URL` explicitly set to the production PocketBase over **HTTPS**
 - [ ] Every served hostname has an up-to-date `tenants` record (`domain`,
       `name`, `logo`, theme fields)
+- [ ] `pb_migrations/` applied to PocketBase (collections and API rules present)
+- [ ] Managed-cloud deployments set `MANAGED_CLOUD=1` (and `CLOUD_PORTAL_URL` if
+      not using the default portal); self-hosted leave it unset
 - [ ] Owner accounts exist; new accounts' initial passwords are shown once in
       the create toast, so capture them then — a lost password is reset via
       PocketBase admin before first login
@@ -173,13 +201,11 @@ Notes:
 (Each is detailed with evidence in
 [07-troubleshooting-known-issues.md](07-troubleshooting-known-issues.md)):
 
-1. Default `PB_URL` points at a shared **dev** database over plain HTTP;
-   deployments must explicitly override it in production.
-2. `GET /dashboard/debug-coach-stats` is registered in production too
-   (authenticated but exposes raw plan/progress counts).
-3. Initial passwords are random but **never surfaced in the UI** — staff must
-   reset/share them via PocketBase admin (operational gap, not a security hole).
-4. Change-password endpoint has no rate limit (login does: 5 attempts / 5 min).
+1. Change-password endpoint has no rate limit (login does: 5 attempts / 5 min).
+2. In-memory login rate limits and the 30 s auth cache are per-process; use a
+   gateway limiter or shared store for multi-replica deployments.
+3. CSP still allows `'unsafe-inline'`/`'unsafe-eval'` for remaining inline shell
+   scripts; a nonce-based policy is future hardening.
 
 ### Logging in production
 

@@ -11,7 +11,7 @@ for the full setup. In short:
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -r app/requirements.txt
-npm install
+npm --prefix frontend install
 npm run build            # or `npm run dev` for watch mode
 uvicorn app.main:app --reload
 ```
@@ -23,7 +23,7 @@ each environment resolves gyms by `Host` header (see
 ## Before you open a PR
 
 ```bash
-make test        # 55-test suite: i18n + security regression + known-issue fixes
+make test        # pytest -q: i18n, security, regressions, perf and cloud suites
 ruff check .
 black .
 ```
@@ -39,8 +39,9 @@ against the local app only — no network calls.
   (`{{ _("...") }}`) and Python. Update catalogs with the i18n Makefile targets
   (`make i18n-extract`, `make i18n-update`, `make i18n-compile`).
 - Minimum Python is 3.11; type hints are welcome on new code.
-- Keep server-rendered HTML + HTMX interaction style (partial swaps, toast
-  headers via `app/utils.py`); no new front-end framework.
+- Keep server-rendered Jinja2 pages with full-page posts / flash redirects
+  (`app/utils.py`); hydrate rich widgets with small Svelte 5 islands rather
+  than adding a client-side router or store.
 - Docs: user-facing behavioral changes should update
   [docs/07-troubleshooting-known-issues.md](docs/07-troubleshooting-known-issues.md)
   (and the README "Known limitations" when relevant).

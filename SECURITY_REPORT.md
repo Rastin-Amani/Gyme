@@ -27,6 +27,17 @@
 > `LICENSE` were added. Regression coverage grew to 55 tests
 > (`tests/test_i18n.py` + `tests/test_security_regression.py` + `tests/test_known_issue_fixes.py`).
 
+> **Update (2026-12-31):** the 0.13.0 release replaces HTMX/Alpine/DaisyUI with
+> Jinja2 full-page requests, native `<dialog>` modals, flash-cookie toasts and
+> Svelte 5 islands; managed-cloud tenant gating/plan limits are opt-in behind
+> `MANAGED_CLOUD`. CSRF enforcement now accepts `X-Requested-With:
+> XMLHttpRequest|fetch` or same-origin `Origin`/`Referer`/`Sec-Fetch-Site:
+> same-origin` browser metadata (form posts still pass via same-origin), and
+> still returns 403 on failure. The test suite has grown to 101 tests across
+> `tests/`; CSP still allows `'unsafe-inline'`/`'unsafe-eval'` for remaining
+> inline shell scripts. Historical findings below remain as the original audit
+> record.
+
 > Goal was not “unhackable” but **understand trust boundaries, close realistic holes, add repeatable checks, and leave residual-risk transparency**.
 
 ---

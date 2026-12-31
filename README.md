@@ -26,10 +26,10 @@ all three** with one branded app where coaches publish the day's work and traine
 open **Today**, see exactly what to do, and tap **Done**.
 
 Each gym gets its own hostname, logo, colors and installable PWA. The server renders
-HTML with FastAPI and Jinja2; HTMX swaps fragments without a full reload. All records
-live in your own [PocketBase](https://pocketbase.io) instance. Run it yourself under
-the ISC license — or use the [managed cloud](https://app.gyme.cloud) and skip the
-server work.
+HTML with FastAPI and Jinja2, enhanced with small Svelte 5 islands and plain
+full-page navigation. All records live in your own
+[PocketBase](https://pocketbase.io) instance. Run it yourself under the ISC license —
+or use the [managed cloud](https://app.gyme.cloud) and skip the server work.
 
 <p align="center">
   <a href="https://app.gyme.cloud"><strong>Start on the cloud version</strong></a> ·
@@ -81,17 +81,18 @@ server work.
   [Management →](https://gyme.cloud/en/features/manage) ·
   [For owners →](https://gyme.cloud/en/for/owners) ·
   [For coaches →](https://gyme.cloud/en/for/coaches)
-- **Open source, no lock-in.** ISC-licensed FastAPI + HTMX, data in PocketBase,
-  deployment with Docker. Read the code, keep the data, change what you need.
+- **Open source, no lock-in.** ISC-licensed FastAPI + Jinja2 + Svelte 5, data in
+  PocketBase, deployment with Docker. Read the code, keep the data, change what you
+  need.
   [Why open source →](https://gyme.cloud/en/open-source)
 
 ## Screenshots
 
 Demo data is fictional: a seeded “Northline Strength” gym with three coaches and 24
-trainees, all running the build in this repository. One DaisyUI theme carries the
-interface — pine only where action lives, hairlines where structure lives, a
-persistent sidebar on desktop and a dock on the phone. The full walkthrough is on the
-[product tour](https://gyme.cloud/en/).
+trainees, all running the build in this repository. One Paper & Pine design system
+carries the interface — paper and canvas tones, pine only where action lives,
+hairlines where structure lives, a persistent sidebar on desktop and a dock on the
+phone. The full walkthrough is on the [product tour](https://gyme.cloud/en/).
 
 **Coach workspace** — live counters, a searchable roster, and every plan in one ledger.
 
@@ -159,21 +160,23 @@ python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r app/requirements.txt
 
-# 2. Frontend tooling (Vite + Tailwind)
-npm install
+# 2. Frontend tooling (Vite + Svelte 5 islands + Tailwind 4)
+npm --prefix frontend install
 
 # 3. Point the app at your PocketBase instance
 export PB_URL="http://127.0.0.1:8090"    # matches the local default
 
 # 4. Build static assets once (or run `npm run dev` for watch mode)
-npm run build                       # outputs app/static/app.css + app.js
+npm run build                       # outputs app/static/app.css + app.js + assets/*
 
 # 5. Run the app
 uvicorn app.main:app --reload
 ```
 
-Open the app on a hostname that matches a `domain` value of a record in your
-PocketBase `tenants` collection (e.g. add `127.0.0.1 yourgym.local` to your hosts
+PocketBase applies the collection schema and API rules from `pb_migrations/`; you
+still need to create a `tenants` record and an owner account. Open the app on a
+hostname that matches a `domain` value of a record in your PocketBase `tenants`
+collection (e.g. add `127.0.0.1 yourgym.local` to your hosts
 file and browse `http://yourgym.local:8000`). The full walkthrough is in
 [docs/02-getting-started.md](docs/02-getting-started.md); the product-level story
 is in [How it works](https://gyme.cloud/en/how-it-works).
@@ -185,6 +188,8 @@ is in [How it works](https://gyme.cloud/en/how-it-works).
 | `PB_URL` | `http://127.0.0.1:8090` | Base URL of the PocketBase instance |
 | `ENV` | `dev` | Set to `production` to disable Swagger docs and `/debug/*` routes and switch logs to JSON |
 | `ALLOWED_HOSTS` | *(unset)* | Optional comma-separated allowlist passed to Starlette `TrustedHostMiddleware`; in production a warning is logged when it is unset |
+| `MANAGED_CLOUD` | *(off)* | Set to `1`/`true` only on managed cloud deployments. Enables tenant `status` gating and server-side plan limits; self-hosted installs leave it off |
+| `CLOUD_PORTAL_URL` | `https://app.gyme.cloud` | Cloud portal base; owner “Manage subscription” links point at `/dashboard/billing` there |
 
 > Note: `python-dotenv` is listed in requirements but never invoked — `.env`
 > files are **not** loaded automatically; export variables in the shell.
@@ -200,16 +205,16 @@ in with an email/password managed by the gym:
 - **Trainees** get a personal **Today** view that shows today's slice of each plan and
   a big **Done** button that advances them to the next day.
 
-The server renders HTML (Jinja2 + Tailwind/daisyUI); HTMX swaps fragments and shows
-toast notifications. All records, auth tokens and files live in PocketBase — the app
-holds no database of its own. The result is installable per gym, caches its shell for
-offline use, and works from a phone at the squat rack.
+The server renders HTML (Jinja2 + Tailwind CSS) with small Svelte 5 islands for rich
+fields, toasts, dialogs and progress-log entry. All records, auth tokens and files
+live in PocketBase — the app holds no database of its own. The result is installable
+per gym, caches its shell for offline use, and works from a phone at the squat rack.
 
 ## Architecture
 
 ```
-Browser (PWA, HTMX + Alpine.js)
-   │  HTML over the wire
+Browser (PWA, Jinja2 SSR + Svelte 5 islands)
+   │  full-page form requests + fetch() for modals/DELETE
    ▼
 FastAPI (app/main.py)
    ├── TenantMiddleware ── resolves tenant by Host header (PocketBase: tenants)
@@ -236,12 +241,14 @@ app/
 ├── middleware.py      # TenantMiddleware (tenancy + auth + request logging)
 ├── templates.py       # Jinja2 env + locale-aware date filters
 ├── pb.py              # PocketBase client factory (PB_URL)
-├── utils.py           # hx_toast helper (HTMX toast headers)
+├── utils.py           # flash cookie helpers + client-safe redirects
 ├── logging_config.py  # structlog setup (console dev / JSON prod)
 ├── routes/            # feature routers (+ routes/user/ for trainee pages)
 ├── services/          # PocketBase access & business logic
 ├── templates/         # base, layouts, pages, forms, modals, components
-└── static/            # built CSS/JS (Vite), service worker, fonts, swagger assets
+└── static/            # built CSS/JS (Vite), hashed assets, fonts, swagger assets
+frontend/              # Svelte 5 islands, Tailwind 4 source and Vite build
+pb_migrations/         # PocketBase collection schema & API rule migrations
 data/                  # English exercise & food CSV datasets (dropdown sources)
 docs/                  # product, architecture and operator docs + screenshots
 Dockerfile             # python:3.11-slim, uvicorn on :8000
@@ -337,7 +344,7 @@ Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for setup, 
 conventions (thin routes, logic in services, gettext `_("…")` UI strings), and the PR
 checklist (`make test`, `ruff check .`, `black .`).
 
-Good first issues: docs corrections, translations, accessibility and HTMX
+Good first issues: docs corrections, translations, accessibility and
 progressive-enhancement fixes. For anything larger, open a discussion before writing
 the patch.
 
@@ -363,5 +370,5 @@ To add a language: register it in `app/i18n.py` (`enabled=True`), run
 
 ---
 
-Licensed under the [ISC License](LICENSE). Built with FastAPI, HTMX, Tailwind CSS,
-daisyUI and PocketBase.
+Licensed under the [ISC License](LICENSE). Built with FastAPI, Jinja2, Svelte 5,
+Tailwind CSS and PocketBase.

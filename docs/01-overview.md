@@ -52,8 +52,9 @@ medium format).
 - The marketing site is a separate application; every tenant host redirects `/`
   straight to login or dashboard.
 - Per-gym branding: name, logo (used for header, favicon, PWA icons, and iOS
-  splash screen), theme (`gyme`, `light`, or `custom` with custom CSS color
-  variables stored on the tenant).
+  splash screen), and optional `custom` CSS color-variable overrides stored on
+  the tenant. The base Paper & Pine design system follows the OS light/dark
+  color scheme automatically.
 
 ### Accounts & roles
 
@@ -65,7 +66,8 @@ medium format).
 - Login is tenant-checked: an account belonging to another gym cannot be used,
   even if the credentials are correct.
 - Login attempts are rate-limited per IP + identity + tenant (5 attempts per
-  5 minutes); exceeding the limit returns `429` with a toast.
+  5 minutes); exceeding the limit re-renders the login page with `429` and an
+  inline error.
 
 > ⚠️ **Important operational fact:** when staff create a new account, the app
 > generates a **random 15-character password** (verified in `services/auth.py`)
@@ -140,8 +142,9 @@ Plans come in three types, each with its own item structure:
 
 Stated so readers don't assume otherwise:
 
-- No payments, billing, or subscription management (payment tracking is only
-  mentioned as a pain point on the separate marketing site).
+- No in-app payment processing or subscription management. Managed-cloud mode
+  only gates tenant lifecycle status, enforces plan limits and links owners to
+  the external cloud billing portal; self-hosted installs ignore those fields.
 - No trainee-facing editing: trainees cannot mark individual items done, chat,
   or upload anything; their action set is view + daily "Done".
 - No notifications/push messaging, no scheduling/calendar beyond plan dates.
@@ -149,17 +152,17 @@ Stated so readers don't assume otherwise:
   gym staff (or direct database administration). The initial password is shown
   once at creation, so copy it then; if it is lost, reset it via PocketBase
   admin before the first login.
-- No CI configuration or LICENSE file; automated tests do ship under `tests/`
-  (`test_i18n.py` and the security regression suite).
+- Automated tests ship under `tests/` (i18n, security, known-issue, perf and
+  managed-cloud suites), with CI running ruff, black and pytest.
 
 ## Requirements in brief
 
 - A running [PocketBase](https://pocketbase.io) instance acting as database,
-  authentication provider, and file store. The collections the code expects are
-  listed in [06-configuration-deployment.md](06-configuration-deployment.md);
-  the schema itself lives in PocketBase (no migrations are in this repo).
-- One `tenants` record per gym domain, plus the required collections, must be
-  provisioned before the app is usable.
+  authentication provider, and file store. Collection definitions and API rules
+  ship as migrations in `pb_migrations/`; fields are described in
+  [06-configuration-deployment.md](06-configuration-deployment.md).
+- One `tenants` record per gym domain and an owner account must be provisioned
+  after applying the migrations before the app is usable.
 - Python 3.11+ runtime and (for development/rebuilds only) Node.js.
 
 See [02-getting-started.md](02-getting-started.md) for setup and

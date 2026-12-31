@@ -46,8 +46,9 @@ The hostname you're browsing is not any gym's domain.
 
 ### Everything errors right after a deployment
 
-1. Verify `PB_URL` is set for the container/process — the default silently
-   points at the project's dev server (`app/pb.py`, issue #8).
+1. Verify `PB_URL` is set for the container/process — production refuses to
+   start without it, while dev falls back to `http://127.0.0.1:8090`
+   (`app/pb.py`, issue #8).
 2. Verify PocketBase is reachable from the app host (`curl $PB_URL/api/health`
    against your instance).
 3. If JSON logs show `request.error` with tenant-related tracebacks on every
@@ -66,24 +67,23 @@ email; passwords are now generated randomly. Evidence: `routes/trainee.py`,
 ### Deleting a plan item always shows an error
 
 **Fixed in 0.9.0.** The lazy import added inside the DELETE handler
-(`routes/item.py` line ~114) resolved the `NameError`; deletes now reach
-PocketBase and respond `204` + `closeModal` + `refreshList`. If you still see
-an error toast, hard-refresh to drop a stale service worker (see issue #1 for
-history).
+(`routes/item.py`) resolved the `NameError`; deletes now reach PocketBase and
+answer `200` + `X-Gyme-Redirect: /plans/{plan_id}` with a flash toast. If you
+still see an error toast, hard-refresh to drop a stale service worker (see
+issue #1 for history).
 
 ### Trainee sees every exercise grouped under "Other"
 
-Known bug, issue #2: the movement category chosen in the item modal is not
-persisted, so the trainee dashboard's grouping finds nothing. Items still
-display, just without their category heading.
+**Fixed in 0.9.1 (issue #2).** The movement category chosen in the item modal
+is persisted by item create/update and used to group training items in the
+trainee dashboard.
 
 ### Old styles persist after deploying a new version
 
-PWA caches are keyed by `APP_VERSION` (`sw.js` `__CACHE_VERSION__` replaced by
-`routes/pwa.py`). If clients keep old assets, confirm you bumped `APP_VERSION`
-in `app/main.py` (and ideally `app/version.text`) before building. Note the
-hardcoded `sw.js?v=…` query in `base.html` is currently out of sync (issue #7)
-— it affects SW script freshness checks, not asset caches.
+PWA caches are keyed by `ASSET_VERSION` (`sw.js` `__CACHE_VERSION__` replaced
+by `routes/pwa.py`). If clients keep old assets, confirm you bumped
+`APP_VERSION` in `app/main.py` (and `app/version.text`) and rebuilt the static
+assets so `ASSET_VERSION` changes (issue #7 is resolved).
 
 ### Progress photos rejected
 
@@ -99,7 +99,7 @@ exists in all environments (issue #12).
 
 ### Owner taps "Change password" on the profile page and lands on the plan list
 
-Known navigation bug, issue #6.
+Fixed in 0.9.1 (issue #6): the profile link now targets `/change-password`.
 
 ---
 
@@ -142,8 +142,8 @@ Known navigation bug, issue #6.
 - **Evidence:** `services/auth.py` `create_user` no longer sets
   `password = email`; it generates a random 15-character password (12 random
   alphanumeric chars + `"A1!"`), `emailVisibility=True`, and returns it. The
-  trainee and coach create flows show it once in the success toast
-  (`hx_toast(..., duration=15000)`) before redirecting.
+  trainee and coach create flows show it once in a 15 s flash toast
+  (`flash_redirect(..., duration=15000)`) on the next page.
 - **Impact (old):** anyone who knew a member's email could log in; fixed.
 - **Impact (resolved):** staff copy the password from the create toast and hand
   it to the member, who can log in immediately. The value is never shown again,
@@ -224,11 +224,10 @@ Known navigation bug, issue #6.
 ### #9 — `AGENTS.md` describes an outdated toolchain · **DOC DRIFT** → **RESOLVED in working tree**
 
 - **Evidence (historical):** `AGENTS.md` documented `npm run css:watch` /
-  `css:build` and a Tailwind CLI workflow; the actual scripts (`package.json`)
-  are Vite-based (`npm run dev` / `npm run build`, config in `vite.config.js`).
+  `css:build` and a Tailwind CLI workflow; the actual scripts are Vite-based.
   It also called `services/` an "empty placeholder".
-- **Current code:** `AGENTS.md` in the working tree has been updated to match
-  reality (Vite workflow, populated services, `make test`).
+- **Current code:** `AGENTS.md` now documents the `frontend/` workspace,
+  Svelte 5 islands, Vite build, `pb_migrations/` and `make test`.
 
 ### #10 — Sorting mismatch in `services/item.list_items` · **LATENT** → **RESOLVED in 0.9.1**
 
@@ -277,11 +276,10 @@ Known navigation bug, issue #6.
 
 - **Evidence (historical):** `base.html`'s `delayed-redirect` listener waited
   `500 ms` while its comment (and route comments) promised "1.2 seconds".
-- **Current code:** the listener still fires at `500 ms` and the comment now
-  reads `// Gives the toast 0.5 seconds to shine before moving`. Route-level
-  comments still say "1.2s" in a few spots; the actual behavior is the 500 ms
-  convention.
-- **Impact (today):** none — comment and code agree.
+- **Current code (0.13.0):** mutations now answer `303` with a one-shot flash
+  cookie, so the destination page shows the toast without a timed JS redirect;
+  the old `delayed-redirect` listener is gone.
+- **Impact (today):** none — flash toasts survive the redirect directly.
 - **Fix (applied):** covered by `test_delayed_redirect_comment_matches_delay`
   in `tests/test_known_issue_fixes.py`.
 
@@ -292,9 +290,9 @@ Known navigation bug, issue #6.
   but there was no `.github/workflows/` and no `LICENSE` file.
 - **Current code:** `.github/workflows/ci.yml` runs `ruff check .`,
   `black --check .`, and `pytest -q` on push/PR; an ISC `LICENSE` matches the
-  `package.json` `"license": "ISC"` declaration. The security regression suite
-  now lives at `tests/test_security_regression.py` and the suite has grown to
-  55 tests (9 i18n + 22 security + 24 known-issue-fix regressions).
+  `package.json` `"license": "ISC"` declaration. Suites now live under
+  `tests/` (i18n, security, known-issue, perf and managed-cloud); the suite has
+  grown to 101 tests.
 - **Impact (today):** none — CI gates lint/format/tests and the project has an
   explicit license.
 - **Fix (applied):** workflow + LICENSE committed; covered by
@@ -306,9 +304,9 @@ Known navigation bug, issue #6.
 - **Evidence (historical):** middleware set `tenant=None` for unmatched hosts
   and only redirected unauthenticated users; role-guarded routes then
   dereferenced `request.state.tenant.id` → 500.
-- **Current code:** the middleware now returns `401` (with `HX-Redirect: /login`
-  for HTMX requests) or a `303` redirect to `/login` whenever `tenant is None`
-  on a non-public route, before any handler runs.
+- **Current code:** the middleware now redirects `303 → /login` whenever
+  `tenant is None` on a non-public route (or `303 → /status` in managed-cloud
+  mode), before any handler runs.
 - **Impact (today):** none — unknown domains no longer produce 500s for
   authenticated sessions.
 - **Fix (applied):** covered by `test_middleware_tenant_none_redirect` in

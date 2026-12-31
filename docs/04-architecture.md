@@ -1,26 +1,28 @@
 # 04 — Architecture
 
 **Verification status:** everything here is derived from reading the current
-source (`app/**`, `vite.config.js`, `Dockerfile`). Where behavior depends on
-the external PocketBase instance (API rules, collection schema), it is marked.
+source (`app/**`, `frontend/**`, `pb_migrations/**`, `Dockerfile`). Where
+behavior depends on the external PocketBase instance (deployed schema, API
+rules), it is marked.
 
 ---
 
 ## 1. System context
 
 Gyme is a server-rendered web application. There is no SPA, no REST/JSON API
-for the UI, and no client-side data store: the FastAPI backend renders HTML
-fragments, and HTMX swaps them into the page. All persistence — records,
-authentication, file storage — is delegated to an external **PocketBase**
-instance over HTTP using the official Python SDK.
+for the UI, and no client-side data store: the FastAPI backend renders full
+Jinja2 HTML pages and modal fragments, while small Svelte 5 islands hydrate
+interactive widgets (`[data-island]` + localized `data-props`). All persistence
+— records, authentication, file storage — is delegated to an external
+**PocketBase** instance over HTTP using the official Python SDK.
 
 ```mermaid
 flowchart LR
-    U["Browser\n(PWA: HTMX 2 + Alpine.js 3 + daisyUI/Tailwind CSS 4)"]
+    U["Browser\n(PWA: Jinja2 SSR + Svelte 5 islands via Vite)"]
     F["FastAPI app\napp.main:app"]
     PB["PocketBase\n(external)"]
 
-    U -- "HTML over the wire\n(form posts, hx-post/hx-get)" --> F
+    U -- "Full-page form POSTs + fetch()\n(modal GET, DELETE)" --> F
     F -- "records / auth / files\n(pocketbase SDK)" --> PB
     PB -- "auth tokens, record files\n(logos, progress photos)" --> U
 ```
@@ -31,13 +33,13 @@ Component inventory:
 | --- | --- | --- |
 | App assembly | `app/main.py` | Router registration, static mount, version, prod gating of docs/debug, `ALLOWED_HOSTS` trust |
 | Middleware | `app/middleware.py` | Tenant resolution, authentication, access logs |
-| Routers | `app/routes/**` (+ `app/routes/user/**`) | HTTP endpoints; form parsing; HTMX header responses |
+| Routers | `app/routes/**` (+ `app/routes/user/**`) | HTTP endpoints; form parsing; flash redirects / fetch responses |
 | Services | `app/services/**` | All PocketBase queries/filters and business rules |
 | Templates | `app/templates/**` | base/layout/page/form/modal/component hierarchy (LTR) |
 | Template env | `app/templates.py` | Jinja2 environment, `_`/`ngettext`/`locale` globals + locale-aware date filters |
 | PB clients | `app/pb.py` | `PB_URL` config, `get_pb()` factory |
 | Logging | `app/logging_config.py` | structlog pipeline with request context |
-| Static assets | `app/static/**` | Vite-built `app.css`/`app.js`, workbox chunks, fonts, swagger assets |
+| Static assets | `app/static/**` | Vite-built `app.css`/`app.js`, hashed island chunks, fonts, workbox chunks, swagger assets |
 
 ## 2. Request lifecycle
 
@@ -69,7 +71,7 @@ sequenceDiagram
     end
     M->>R: dispatch
     R->>PB: queries via services layer
-    R-->>B: HTML page / fragment / 204+HX-* headers
+    R-->>B: HTML page / dialog partial / 303 or fetch response
     M-->>B: request.completed log (status, duration_ms)
 ```
 
@@ -99,10 +101,11 @@ Step-by-step behavior (all verifiable in `middleware.py`):
 6. Logging context is cleared at the end of the request.
 
 **Consequence for operations:** every hostname served must exist in `tenants`.
-Authenticated traffic to an unknown domain will pass the middleware but crash
-in route handlers that dereference `request.state.tenant.id`; unauthenticated
-traffic lands on the login page, and submitting login there yields the
-"System error: Gym not found!" toast (handled explicitly in `routes/auth.py`).
+Unknown hosts on private routes are redirected to `/login` (or to `/status` in
+managed-cloud mode) before handlers run; on the public login page, submitting
+credentials yields the inline "System error: Gym not found!" error (handled
+explicitly in `routes/auth.py`). Dev-only `*.localhost` previews fall back to
+the local tenant record.
 
 ## 3. Authentication & session model
 
@@ -121,7 +124,7 @@ traffic lands on the login page, and submitting login there yields the
   limited in-memory to 5 attempts per 5 minutes per IP+identity+tenant.
 - **Account creation** (`services/auth.create_user`) generates a random
   15-character password (never set to the email), with `emailVisibility=True`,
-  and returns it once so the create flow can show it in the success toast
+  and returns it once so the create flow can show it in the success flash
   (15 s, `duration=15000`). It is not readable afterwards; a lost password is
   reset through PocketBase admin. The legacy error message still warns about
   duplicate/short emails (PocketBase enforces ≥8-char passwords).
@@ -140,13 +143,13 @@ traffic lands on the login page, and submitting login there yields the
 
 There is no per-object ACL logic in the app beyond tenant scoping in query
 filters; record-level security ultimately depends on PocketBase API rules
-(**Unverified:** rules live in the instance, not in this repo). IDs are always
-combined with a `tenant="..."` filter in service queries.
+(defined in `pb_migrations/`, though a deployed instance can drift from them).
+IDs are always combined with a `tenant="..."` filter in service queries.
 
 ## 4. Data model
 
-All collections live in PocketBase. Field lists below are reconstructed from
-payloads and filters in the code (the schema itself lives in the PB instance):
+All collections live in PocketBase. Field lists below match the checked-in
+migrations in `pb_migrations/` and the payloads/filters in the code:
 
 ```mermaid
 erDiagram
@@ -166,11 +169,11 @@ erDiagram
 
 | Collection | Fields used by the code | Notes |
 | --- | --- | --- |
-| `tenants` | `domain`, `name`, `logo` (file), `theme`, `brand_theme` (map rendered as CSS vars), `brand_colors` (`base_100`, `base_content`), `primary_color`, `is_main` | one record per served hostname; `is_main` is still present in the schema but no longer read by the app (the marketing site is a separate application) |
+| `tenants` | `domain`, `name`, `logo` (file), `theme`, `brand_theme` (map rendered as CSS vars), `brand_colors` (`base_100`, `base_content`), `primary_color`, `is_main`, managed-cloud `status`, `plan_id`, `billing_interval`, `subscription_id`, `signup_id`, `cloud_account_id` | one record per served hostname; `is_main` is no longer read by the app (the marketing site is a separate application); cloud fields are only enforced when `MANAGED_CLOUD` is on |
 | `users` (auth) | `email`, `password`, `first_name`, `last_name`, `phone`, `tenant`, `role` (`owner`/`coach`/`trainee`), `emailVisibility` | coaches *and* owners are plain users with roles; there is also a separate `coaches` reference in one query (see known issues) |
 | `trainees` | `tenant`, `user`, `status` (`active`/`inactive`, default `active` on create), `gender`, `birthdate`, `blood_type`, `height`, `weight`, `training_history`, `steroid_history`, `supplement_history`, `limitations`, `notes` | list views expand `user` |
 | `plans` | `tenant`, `type` (`training`/`diet`/`steroid`), `trainee`, `coach`, `start_date`, `end_date`, `days_per_week`, `status` (`active`/`inactive`; `draft` is counted by dashboard stats but not offered in the form), `notes`, `is_template` (bool), `template_name` | templates = rows with `is_template=true`; list views expand `trainee,coach,trainee.user` |
-| `training_items` | `tenant`, `plan`, `name`, `category`, `seq` (day), `order`, `sets`, `reps`, `weight`, `rest_seconds`, `notes` | ⚠️ the HTTP layer currently drops `category` (known issue #2) |
+| `training_items` | `tenant`, `plan`, `name`, `category`, `seq` (day), `order`, `sets`, `reps`, `weight`, `rest_seconds`, `notes` | category persisted by item create/update and used for trainee grouping |
 | `diet_items` | `tenant`, `plan`, `meal_name`, `name` (food), `quantity`, `seq`, `order`, `notes` | |
 | `steroid_items` | `tenant`, `plan`, `name`, `type` (`supplement`/`steroid`), `dosage`, `frequency`, `seq`, `order`, `notes` | |
 | `progress_logs` | `tenant`, `trainee`, `height`, `weight`, `chest`, `waist`, `hip`, `arms`, `bmi`, `bfp`, `bmr`, `tdee`, `lbm`, `whr`, `notes`, `progress_photos` (files ≤5) | metrics computed client-side |
@@ -190,31 +193,28 @@ it works on a per-plan **day pointer**:
 4. Render those items grouped by `meal_name` (diet) or `category` (training).
 5. `POST /user/plans/{id}/done` recomputes the sorted distinct `seq` list,
    advances to the next entry with wrap-around, updates/creates the
-   `plan_progress` row, and answers with `HX-Refresh: true`.
+   `plan_progress` row, and redirects back to `/user/dashboard` with a flash
+   toast.
 
 ## 5. Server ↔ browser interaction contract
 
-Pages are enhanced with `hx-boost="true"` on `<body>` (normal navigation feels
-instant). Mutations are HTMX requests that mostly return **empty bodies plus
-headers**, interpreted by listeners registered in `base.html`:
+Pages are plain full-page navigations; the Svelte/TS client runtime
+(`frontend/src/main.ts`) adds gentle progressive enhancement:
 
 | Mechanism | Emitted by | Effect |
 | --- | --- | --- |
-| `HX-Trigger-After-Swap: {"show-toast": {message, type}}` | `utils.hx_toast()` used by nearly every mutation | DaisyUI toast (info/success/error/warning), auto-dismisses after ~4 s |
-| `HX-Trigger` with `delayed-redirect: {url}` | create/update/delete flows | JS listener navigates after ~500 ms so the toast stays visible |
-| `HX-Trigger` with `closeModal` / `refreshList` / `performListRefresh` | modal forms (items, template apply, log edit) | closes dialog, refreshes underlying list |
-| `HX-Redirect` | password change when unauthenticated, etc. | full-page navigation |
-| `HX-Refresh: true` | trainee "done" button | reloads current page |
-| partial renders | dashboard timeframe select targets `dashboard-content`; search/filter/trainee list swap table fragments | server returns component templates instead of whole pages |
-
-A top progress bar animates on every HTMX request/beforeunload
-(`htmx:beforeRequest` / `afterSettle` listeners in `base.html`).
+| Flash cookie `gyme_flash` | `utils.flash_redirect()` / `delete_response()` after mutations | Middleware reads it into `request.state.flash`; base.html passes it to the Svelte `ToastHost` island (auto-dismiss ~4.8 s) |
+| `303` redirects | form POST handlers | Browser follows and shows the flash toast on the next page |
+| `200` + `X-Gyme-Redirect` | `utils.delete_response()` on `DELETE` fetches | `main.ts` navigates to the redirect target; flash cookie survives until then |
+| `X-Requested-With: XMLHttpRequest` modal GET | `[data-modal-open]` buttons | Fetches server-rendered modal partial into `<dialog>` (`layouts/modal.html`) |
+| Svelte islands (`[data-island]` + `data-props` JSON) | templates for rich fields/toasts/log forms | Hydrate in `frontend/src/islands.ts`; props carry localized strings |
+| `<details>` filter panels / `[data-tabs]` | list pages / trainee dashboard | Native open state + `main.ts` tab switching; no server fragment swaps |
 
 ## 6. Templates
 
 ```
 base.html                     lang/dir from locale, theme vars, offline banner,
-│                             toast/redirect listeners, SW registration,
+│                             flash toast host fallback, SW registration,
 │                             iOS splash generator, locale switcher in header
 ├── layouts/dashboard.html    back button, tenant name/logo header, bottom dock
 │   ├── pages/owner/…         dashboard, trainees(+detail), coaches(+detail),
@@ -224,10 +224,10 @@ base.html                     lang/dir from locale, theme vars, offline banner,
 ├── pages/auth/login.html     login card + iOS install overlay
 ├── forms/*.html              full-page create/edit forms (trainees, coaches,
 │                             plans, progress_logs)
-├── modals/*.html             HTMX-injected dialogs (items_form, apply_template,
-│                             confirm_delete, progress_log_edit)
+├── modals/*.html             server-rendered `<dialog>` partials loaded on demand
+│                             (items_form, apply_template, confirm_delete, progress_log_edit)
 └── components/*.html         reusable fragments (dashboard_stats, coach_stats,
-                              dashboard_content, locale_switcher, toast, datepicker)
+                              dashboard_content, locale_switcher, phone_field, datepicker)
 ```
 
 Jinja2 globals/filters: `app_version` global; `_` and `ngettext` from gettext
@@ -238,22 +238,25 @@ PocketBase datetime strings (`YYYY-MM-DD[ HH:MM:SS(.f)]`, optional trailing
 locale, falling back to `%Y-%m-%d`. On bad input they return the raw string
 with a `date_parse_error` warning.
 
-Theme resolution (`base.html`): `data-theme` is always `gyme`, the single theme
-built into `app/static/main.css`; custom tenants inject a
-`:root { --var: value }` block from the `brand_theme` map when
-`tenant.theme == 'custom'`.
+Theme resolution (`base.html`): Paper & Pine tokens live in
+`frontend/src/app.css` with `prefers-color-scheme` dark mode (no `data-theme`
+attribute); custom tenants inject a `:root { --var: value }` block from the
+`brand_theme` map when `tenant.theme == 'custom'`.
 
 ## 7. Frontend build pipeline
 
-- Entry: `app/static/main.js` imports `main.css`, registers `htmx`, `Alpine`,
-  `SortableJS` globals and starts Alpine.
-- Vite (`vite.config.js`): base `/static/`, Tailwind CSS 4 via
-  `@tailwindcss/vite`; build outputs `app/static/app.js` (entry),
-  `app/static/app.css` (CSS asset), fonts under `assets/[name]-[hash][extname]`;
-  `emptyOutDir=false` so the service worker, workbox chunks and swagger assets
-  survive rebuilds.
+- Source lives in `frontend/`: `src/main.ts` (runtime: modals, tabs, DELETE
+  fetch, submit loading, count-up, reveal), `src/islands.ts` (Svelte 5 islands:
+  ToastHost, PhoneField, DateField, PasswordField, ProgressLogForm),
+  `src/app.css` (Tailwind 4 + Paper & Pine tokens + `.app-*` CSS),
+  `src/lib/components/ui/**` (shadcn-svelte primitives).
+- Vite (`frontend/vite.config.ts`) builds to `frontend/dist`; `scripts/copy-build.mjs`
+  publishes `app.js`, `app.css`, and hashed `assets/*` chunks to `app/static/`
+  with `.br`/`.gz` siblings and clears stale hashed JS/CSS while keeping fonts
+  and licenses.
 - Committed built artifacts mean the Python app runs without Node; Node is only
-  needed to regenerate assets after class/template changes.
+  needed to regenerate assets after template/frontend changes
+  (`npm --prefix frontend install`; `npm run build`).
 
 ## 8. PWA internals
 
@@ -265,7 +268,7 @@ built into `app/static/main.css`; custom tenants inject a
 - `GET /favicon.ico` redirects to a 32×32 thumb of the tenant logo or the
   bundled favicon.
 - `GET /sw.js` serves `app/static/sw.js` with `__CACHE_VERSION__` replaced by
-  `APP_VERSION` (cache names embed the version, so deploying purges old
+  `ASSET_VERSION` (cache names embed the version, so deploying purges old
   caches); served with `Service-Worker-Allowed: /` and `Cache-Control:
   no-cache`.
 - Service worker strategies (Workbox modules self-hosted under
@@ -279,8 +282,8 @@ built into `app/static/main.css`; custom tenants inject a
   - navigations/HTML: network-first; on failure fall back to cached copy of
     that URL, then cached `/offline/`, then an inline offline response
     (503).
-- `base.html` shows/hides the offline banner from `navigator.onLine` events and
-  re-attaches it after HTMX body swaps via MutationObserver.
+- `base.html` shows/hides the offline banner from `navigator.onLine` events;
+  navigation is full-page, so the banner is rendered fresh on each load.
 - iOS specifics: first-visit "Add to Home Screen" overlay (dismissal persisted
   in `localStorage`), and a canvas-generated `apple-touch-startup-image` built
   from the tenant logo/colors/name.
@@ -301,16 +304,18 @@ If structlog import fails, `main.py` degrades to stdlib logging with a warning.
 
 ## 10. Configuration surface
 
-Three environment variables exist (see
-[06-configuration-deployment.md](06-configuration-deployment.md)): `PB_URL`,
-`ENV`, and `ALLOWED_HOSTS` (optional; enables FastAPI's
-`TrustedHostMiddleware`). Feature gating done with them:
+Environment variables (see [06-configuration-deployment.md](06-configuration-deployment.md)):
+`PB_URL`, `ENV`, `ALLOWED_HOSTS` (optional; enables FastAPI's
+`TrustedHostMiddleware`), and the managed-cloud pair `MANAGED_CLOUD` /
+`CLOUD_PORTAL_URL`. Feature gating done with them:
 
 | Concern | dev (default) | production |
 | --- | --- | --- |
 | Swagger `/docs` + `/openapi.json` | available | removed (`docs_url=None` always; custom docs + schema gated on `IS_PROD`) |
 | `/debug/*` routes | registered | router excluded AND its routes cleared defensively |
 | Log rendering | console (pretty) | JSON |
+| Template auto-reload | enabled | disabled |
+| Managed cloud | only if `MANAGED_CLOUD` set | only if `MANAGED_CLOUD` set |
 
 ## 11. Known structural quirks (summary)
 
@@ -325,9 +330,10 @@ architecture-relevant ones:
 - Template date filters (`loc_date` / `loc_year`, aliased `jalali_date` /
   `jalali_year`) render Gregorian dates in `templates.py` for every locale (see
   [02-getting-started.md](02-getting-started.md) i18n note).
-- One query reads coaches from a `coaches` collection (`routes/plan.py`
-  plan-list filter dropdown) while everywhere else coaches are `users` with
-  `role="coach"`.
+- Coaches are `users` records with `role="coach"`; there is no separate
+  `coaches` collection.
+- Managed-cloud status gating and plan limits are off unless `MANAGED_CLOUD`
+  is enabled, so self-hosted installs ignore tenant `status`/`plan_id`.
 
 ## 12. Performance model
 
@@ -344,13 +350,20 @@ verifiable where it is named.
   it bounds how long a revoked token can still be used: 30 s. Multi-instance
   deploys cache independently.
 - **Parallel independent reads.** `pmap()` (`app/utils.py`) runs independent
-  PocketBase queries through a bounded thread pool (8 workers) and preserves
-  input order. Dashboard aggregates use it, so page latency is the slowest
-  query instead of the sum.
+  PocketBase queries through a shared bounded thread pool (8 workers) and
+  preserves input order. Dashboard aggregates, plan/trainee detail reads and
+  the trainee Today view use it (or the dashboard bundle's single query wave),
+  so page latency is the slowest query instead of the sum.
+- **Fast record decoding.** `app/pb.py` patches the SDK's datetime and
+  camel-to-snake helpers with `datetime.fromisoformat` and a lowercase fast
+  path, keeping the original fallbacks for unusual values.
+- **Trimmed queries.** Plan/trainee lookups skip relation expansion when the
+  caller only needs identifiers and verify ownership once for update/delete.
 - **Static assets.** `/static/*` skips tenant resolution and is served with
-  `Cache-Control: public, max-age=31536000, immutable`. URL correctness comes
-  from `ASSET_VERSION` (`app/main.py`), the max mtime of `app.css`/`app.js`,
-  which templates append as `?v=` and the service worker uses as its cache
-  version.
-- **Compression.** `GZipMiddleware` (800-byte threshold) compresses HTML, CSS
-  and JS; PocketBase file responses are proxied, not compressed here.
+  `Cache-Control: public, max-age=31536000, immutable`. `CachedStaticFiles`
+  serves precompressed `.br`/`.gz` siblings when the client accepts them, with
+  matching ETags; URL correctness comes from `ASSET_VERSION` (`app/main.py`),
+  the max mtime of `app.css`/`app.js`, which templates append as `?v=` and the
+  service worker uses as its cache version.
+- **Compression.** `GZipMiddleware` (800-byte threshold, level 5) compresses
+  dynamic HTML; PocketBase file responses are proxied, not compressed here.

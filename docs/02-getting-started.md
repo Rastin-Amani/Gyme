@@ -1,10 +1,9 @@
 # 02 — Getting Started (Development)
 
 **Verification status:** every command below was checked against the repository
-(`package.json`, `vite.config.js`, `Dockerfile`, `app/requirements.txt`,
-`pyproject.toml`, `Makefile`). The frontend is built with Vite (`npm run dev` /
-`npm run build`); the outdated `css:watch` / `css:build` scripts no longer
-exist.
+(`package.json`, `frontend/package.json`, `frontend/vite.config.ts`,
+`Dockerfile`, `app/requirements.txt`, `pyproject.toml`, `Makefile`). The
+frontend workspace is built with Vite (`npm run dev` / `npm run build`).
 
 ---
 
@@ -13,7 +12,7 @@ exist.
 | Tool | Requirement | Evidence |
 | --- | --- | --- |
 | Python | 3.11+ | `pyproject.toml` targets `py311`; Docker image is `python:3.11-slim` |
-| Node.js + npm | Modern version supported by Vite 8 | `package.json` devDependencies (`vite ^8`) |
+| Node.js + npm | Modern version supported by Vite 8 | `frontend/package.json` devDependencies (`vite ^8`) |
 | PocketBase | A reachable instance you control | all data access goes through it; the Python SDK requirement is `pocketbase>=0.17.1`. The *server* version itself is not pinned anywhere in this repo — use a current release |
 
 ## 1. Python setup
@@ -30,34 +29,37 @@ openpyxl, structlog.
 
 ## 2. Frontend assets
 
-The UI uses Tailwind CSS 4 + daisyUI, compiled by Vite from
-`app/static/main.js` / `app/static/main.css`:
+The UI is server-rendered Jinja2 enhanced with Svelte 5 islands and
+shadcn-svelte + Tailwind CSS 4, built by Vite from `frontend/`:
 
 ```bash
-npm install
-npm run build     # one-off build → app/static/app.js + app/static/app.css (+ assets/)
+npm --prefix frontend install
+npm run build     # one-off build → app/static/app.{css,js} + app/static/assets/*
 # or
-npm run dev       # Vite watch mode while developing
+npm run dev       # Vite dev server while developing
 ```
 
-Vite config details (from `vite.config.js`):
+Vite config (`frontend/vite.config.ts`) + `frontend/scripts/copy-build.mjs`:
 
-- Base path `/static/`, output directory `app/static`, `emptyOutDir: false`.
-- JS entry is emitted as `app.js`; CSS as `app.css`; fonts go to `assets/[name]-[hash][extname]`.
+- Tailwind scans `app/templates/**` and `frontend/src/**` (`@source` in `frontend/src/app.css`).
+- JS entry is `frontend/src/main.ts` → published as `app/static/app.js`; CSS as `app/static/app.css`; islands split into hashed chunks under `app/static/assets/`.
+- `copy-build.mjs` also writes `.br`/`.gz` siblings and cleans stale hashed chunks while keeping fonts/licenses.
 
 Prebuilt `app/static/app.css` and `app/static/app.js` are committed, so the
-server runs even without a frontend build — but rebuild whenever templates'
-Tailwind classes change, otherwise new classes won't have styles.
+server runs even without a frontend build — but rebuild whenever templates or
+frontend sources change, otherwise styles/islands go stale.
 
 ## 3. Configure environment variables
 
-Three environment variables exist (there is no committed `.env.example`):
+Five environment variables exist (there is no committed `.env.example`):
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `PB_URL` | `http://db.dev.gyme.cloud` | PocketBase base URL used by every request (`app/pb.py`). ⚠️ The default points at the project's remote **dev** database — always set your own for local work |
+| `PB_URL` | `http://127.0.0.1:8090` in dev; required in production | PocketBase base URL used by every request (`app/pb.py`). Production fails fast if it is unset |
 | `ENV` | `dev` | `production` hides Swagger docs + `/debug/*` routes and switches logging to JSON |
 | `ALLOWED_HOSTS` | *(unset)* | Optional comma-separated host allowlist enabled via Starlette `TrustedHostMiddleware` (`app/main.py`) when non-empty |
+| `MANAGED_CLOUD` | *(off)* | Managed-cloud only: enables tenant status gating and plan limits. Leave unset for self-hosted installs |
+| `CLOUD_PORTAL_URL` | `https://app.gyme.cloud` | Managed-cloud only: base URL for owner billing links (`/dashboard/billing`) |
 
 > **`.env` files are not loaded.** `python-dotenv` is installed but never called.
 > Export variables in your shell or process manager:
@@ -70,23 +72,21 @@ Three environment variables exist (there is no committed `.env.example`):
 
 ## 4. Prepare PocketBase
 
-The app expects these collections to exist (fields are inferred from code — see
+The collection schema and API rules live in `pb_migrations/`. PocketBase applies
+them on startup when pointed at this repository's migrations directory; see
 [06-configuration-deployment.md](06-configuration-deployment.md) for field-level
-detail): `tenants`, `users`, `trainees`, `plans`, `training_items`,
-`diet_items`, `steroid_items`, `progress_logs`, `plan_progress`. (`leads` is
-only written by the separate marketing application, not by this app.)
+detail. The collections are `tenants`, `users`, `trainees`, `plans`,
+`training_items`, `diet_items`, `steroid_items`, `progress_logs`, and
+`plan_progress`. (`leads` is only written by the separate marketing application,
+not by this app.)
 
 Minimum to boot a usable gym:
 
-1. Create the collections above with the fields listed in the configuration doc.
+1. Apply the migrations in `pb_migrations/` (or create the collections manually).
 2. Create a `tenants` record whose `domain` matches the hostname you will use,
    e.g. `yourgym.local`, and set its `name` and (optionally) `logo`/theme fields.
-3. Make sure `users` is an auth collection with `role`, `tenant`, `first_name`,
-   `last_name`, `phone` fields and that API rules permit what the app needs
-   (the app talks to PocketBase as an admin-less client using user tokens after
-   login; creation of users/trainees happens with whatever rule set your
-   instance defines — **Unverified:** the repo cannot confirm your instance's
-   API rules).
+3. Create an owner account in the `users` auth collection linked to that tenant
+   with `role="owner"` (there is no self-service signup).
 
 ## 5. Run
 
@@ -105,7 +105,9 @@ and browse `http://yourgym.local:8000`. This matters because tenancy is derived
 from the `Host` header:
 
 - Unknown host → tenant is unresolved → login attempts show
-  "System error: Gym not found!".
+  "System error: Gym not found!" (or, in managed-cloud mode, `/status`).
+- Local development also accepts `localhost` and `*.localhost` preview hosts by
+  falling back to a `127.0.0.1` / `localhost` tenant record.
 - `/` always redirects into the app: `/dashboard` when logged in, otherwise
   `/login` (the marketing site lives in a separate application).
 
@@ -128,8 +130,8 @@ black .         # line-length 100
 pytest -q       # or: make test  (i18n + security regression suites)
 ```
 
-Templates are additionally formatted with Prettier (plugins for Jinja and
-Tailwind class sorting are in `package.json` / `.prettierrc`).
+`frontend/` has its own `package.json` (Vite + Svelte 5 + Tailwind 4); release
+notes and operator docs live under `docs/`.
 
 ## Troubleshooting setup
 
