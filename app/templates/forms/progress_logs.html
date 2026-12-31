@@ -4,389 +4,69 @@
 {% block title %}{{ title }}{% endblock %}
 
 {% block dashboard_content %}
+    {% set activity_options = [
+        {"value": "1.2", "label": _("Sedentary (desk job)")},
+        {"value": "1.375", "label": _("Light (1-3 days of exercise)")},
+        {"value": "1.55", "label": _("Moderate (3-5 days of exercise)")},
+        {"value": "1.725", "label": _("Intense (6-7 days of exercise)")},
+        {"value": "1.9", "label": _("Very intense (professional athlete)")},
+    ] %}
+    {% set form_labels = {
+        "height": _("Height"),
+        "weight": _("Weight"),
+        "chest": _("Chest"),
+        "waist": _("Waist"),
+        "hips": _("Hips"),
+        "arms": _("Arms"),
+        "activityLevel": _("Activity level"),
+        "notes": _("Assessment notes"),
+        "notesPlaceholder": _("Assessment notes"),
+        "photos": _("Progress photos (optional)"),
+        "photosHint": _("JPEG, PNG, WebP or GIF, up to 5 photos and 5MB each."),
+        "save": _("Save assessment"),
+        "kg": _("KG"),
+        "kcalDay": _("Kcal / Day"),
+        "bmi": _("Body mass index (BMI)"),
+        "bfp": _("Body fat percentage (BFP)"),
+        "lbm": _("Lean body mass (LBM)"),
+        "fatMass": _("Fat mass"),
+        "bmr": _("Metabolism (BMR)"),
+        "tdee": _("Maintenance calories (TDEE)"),
+        "underweight": _("Underweight"),
+        "normal": _("Normal"),
+        "overweight": _("Overweight"),
+        "obesity": _("Obesity"),
+        "essentialFat": _("Essential fat"),
+        "athletic": _("Athletic"),
+        "fit": _("Fit"),
+        "acceptable": _("Acceptable"),
+        "removePhoto": _("Remove"),
+        "remove": _("Remove"),
+        "maxFiles": _("Maximum {0} files allowed ({1} selected)"),
+        "onlyTypes": _("Only JPEG, PNG, WebP, GIF are allowed"),
+        "fileTooLarge": _("Each file must be at most 5MB ({0} {1}MB)"),
+        "activityOptions": activity_options,
+        "statusPrefix": _("Status"),
+    } %}
+    {% set log_props = {
+        "action": "/trainees/" ~ trainee.id ~ "/progress-log",
+        "gender": trainee.gender or "male",
+        "birthdate": trainee.birthdate or "",
+        "withPhotos": true,
+        "saveLabel": _("Save assessment"),
+        "labels": form_labels,
+        "initial": {
+            "height": trainee.height or "",
+            "weight": trainee.weight or "",
+            "chest": "",
+            "waist": "",
+            "hip": "",
+            "arms": "",
+            "notes": "",
+        },
+    } %}
     <div data-page-title="{{ title }}">
         {{ page_header(title, _('Please enter your body measurements. Calculations will be done automatically.')) }}
-        <form
-            hx-post="/trainees/{{ trainee.id }}/progress-log"
-            enctype="multipart/form-data"
-            class="space-y-6"
-            hx-swap="none"
-        >
-            <input type="hidden" name="bmi" id="input_bmi" />
-            <input type="hidden" name="bfp" id="input_bfp" />
-            <input type="hidden" name="bmr" id="input_bmr" />
-            <input type="hidden" name="tdee" id="input_tdee" />
-            <input type="hidden" name="lbm" id="input_lbm" />
-            <input type="hidden" name="whr" id="input_whr" />
-
-            <div class="card border border-base-300 bg-base-100">
-                <div class="card-body grid grid-cols-1 gap-4 p-5 sm:grid-cols-2">
-                    <label class="input w-full">
-                        <span class="label">{{ _('Height') }}</span>
-                        <input type="number" id="val_height" name="height" class="w-full calc-trigger validator tabular-nums"
-                               value="{{ trainee.height if trainee.height else '' }}" required />
-                    </label>
-                    <label class="input w-full">
-                        <span class="label">{{ _('Weight') }}</span>
-                        <input type="number" step="0.1" id="val_weight" name="weight" class="w-full calc-trigger validator tabular-nums"
-                               value="{{ trainee.weight if trainee.weight else '' }}" required />
-                    </label>
-                    <label class="input w-full">
-                        <span class="label">{{ _('Chest') }}</span>
-                        <input type="number" step="0.1" name="chest" class="w-full calc-trigger tabular-nums" />
-                    </label>
-                    <label class="input w-full">
-                        <span class="label">{{ _('Waist') }}</span>
-                        <input type="number" step="0.1" id="val_waist" name="waist" class="w-full calc-trigger tabular-nums" />
-                    </label>
-                    <label class="input w-full">
-                        <span class="label">{{ _('Hips') }}</span>
-                        <input type="number" step="0.1" id="val_hip" name="hip" class="w-full calc-trigger tabular-nums" />
-                    </label>
-                    <label class="input w-full">
-                        <span class="label">{{ _('Arms') }}</span>
-                        <input type="number" step="0.1" name="arms" class="w-full calc-trigger tabular-nums" />
-                    </label>
-                    <label class="select w-full sm:col-span-2">
-                        <span class="label">{{ _('Activity level') }}</span>
-                        <select id="val_activity" class="select w-full calc-trigger">
-                            <option value="1.2">{{ _('Sedentary (desk job)') }}</option>
-                            <option value="1.375">{{ _('Light (1-3 days of exercise)') }}</option>
-                            <option value="1.55" selected>{{ _('Moderate (3-5 days of exercise)') }}</option>
-                            <option value="1.725">{{ _('Intense (6-7 days of exercise)') }}</option>
-                            <option value="1.9">{{ _('Very intense (professional athlete)') }}</option>
-                        </select>
-                    </label>
-                </div>
-            </div>
-
-            <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                <div class="flex flex-col items-center rounded-box border border-base-300 bg-base-100 p-4 text-center">
-                    <span class="text-xs text-base-content/55">{{ _('Body mass index (BMI)') }}</span>
-                    <div id="bmi-gauge" class="radial-progress mt-3 text-base-content/20 transition-all duration-500 font-bold"
-                         style="--value:0; --size:4rem; --thickness: 4px;" role="progressbar">0</div>
-                    <div id="bmi-status" class="mt-3 text-xs font-semibold">-</div>
-                </div>
-
-                <div class="flex flex-col items-center rounded-box border border-base-300 bg-base-100 p-4 text-center">
-                    <span class="text-xs text-base-content/55">{{ _('Body fat percentage (BFP)') }}</span>
-                    <div id="bfp-gauge" class="radial-progress mt-3 text-base-content/20 transition-all duration-500 font-bold"
-                         style="--value:0; --size:4rem; --thickness: 4px;" role="progressbar">0%</div>
-                    <div id="bfp-status" class="mt-3 text-xs font-semibold">-</div>
-                </div>
-
-                <div class="flex flex-col items-center justify-center rounded-box border border-base-300 bg-base-100 p-4 text-center">
-                    <span class="text-xs text-base-content/55">{{ _('Lean body mass (LBM)') }}</span>
-                    <div id="lbm-display" class="mt-2 text-2xl font-semibold tabular-nums text-info">0</div>
-                    <div class="mt-1 text-[0.65rem] tracking-wider text-base-content/45 uppercase">{{ _('KG') }}</div>
-                </div>
-
-                <div class="flex flex-col items-center justify-center rounded-box border border-base-300 bg-base-100 p-4 text-center">
-                    <span class="text-xs text-base-content/55">{{ _('Fat mass') }}</span>
-                    <div id="fat-mass-display" class="mt-2 text-2xl font-semibold tabular-nums text-warning">0</div>
-                    <div class="mt-1 text-[0.65rem] tracking-wider text-base-content/45 uppercase">{{ _('KG') }}</div>
-                </div>
-
-                <div class="flex flex-col items-center justify-center rounded-box border border-base-300 bg-base-100 p-4 text-center">
-                    <span class="text-xs text-base-content/55">{{ _('Metabolism (BMR)') }}</span>
-                    <div id="bmr-display" class="mt-2 text-2xl font-semibold tabular-nums">0</div>
-                    <div class="mt-1 text-[0.65rem] tracking-wider text-base-content/45 uppercase">{{ _('Kcal / Day') }}</div>
-                </div>
-
-                <div class="flex flex-col items-center justify-center rounded-box border border-base-300 bg-base-100 p-4 text-center">
-                    <span class="text-xs text-base-content/55">{{ _('Maintenance calories (TDEE)') }}</span>
-                    <div id="tdee-display" class="mt-2 text-2xl font-semibold tabular-nums text-success">0</div>
-                    <div class="mt-1 text-[0.65rem] tracking-wider text-base-content/45 uppercase">{{ _('Kcal / Day') }}</div>
-                </div>
-            </div>
-
-            <div class="card border border-base-300 bg-base-100">
-                <div class="card-body gap-3 p-5">
-                    <span class="text-sm font-medium text-base-content/70">{{ _('Progress photos (optional)') }}</span>
-                    <input
-                        type="file"
-                        name="progress_photos"
-                        id="progress-photos-input"
-                        class="file-input w-full"
-                        multiple
-                        accept="image/*"
-                    />
-                    <div id="photo-previews" class="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4"></div>
-                    <div id="photo-validation" class="mt-1 text-xs"></div>
-                </div>
-            </div>
-
-            <label class="floating-label">
-                <span>{{ _('Assessment notes') }}</span>
-                <textarea name="notes" class="textarea h-28 w-full" placeholder="{{ _('Assessment notes') }}"></textarea>
-            </label>
-
-            <button type="submit" class="btn btn-primary btn-block transition-transform active:scale-[0.98]" hx-disabled-elt="this">{{ _('Save assessment') }}</button>
-        </form>
+        <div data-island="progress-log-form" data-props='{{ log_props | tojson }}'></div>
     </div>
-
-    <script>
-        const gender = '{{ trainee.gender }}'; // 'male' or 'female'
-
-        // Calculate approximate age from birthdate
-        let age = 25; // fallback
-        const birthdateStr = '{{ trainee.birthdate or "" }}';
-        if (birthdateStr && birthdateStr.trim() !== '' && birthdateStr !== 'None') {
-            const birthYear = new Date(birthdateStr).getFullYear();
-            const currentYear = new Date().getFullYear();
-            if (!isNaN(birthYear)) {
-                age = currentYear - birthYear;
-            }
-        }
-
-        function calculateMetrics() {
-            const weight = parseFloat(document.getElementById('val_weight').value);
-            const heightCm = parseFloat(document.getElementById('val_height').value);
-            const waist = parseFloat(document.getElementById('val_waist').value);
-            const hip = parseFloat(document.getElementById('val_hip').value);
-            const activity = parseFloat(document.getElementById('val_activity').value);
-
-            if (!weight || !heightCm) {
-                // Reset BMI gauge
-                document.getElementById('bmi-gauge').style.setProperty('--value', 0);
-                document.getElementById('bmi-gauge').innerText = '0';
-                document.getElementById('bmi-status').innerText = '-';
-                document.getElementById('bmi-gauge').className =
-                    'radial-progress mt-3 text-base-content/20 transition-all duration-500 font-bold';
-
-                // Reset BFP gauge and status
-                document.getElementById('bfp-gauge').style.setProperty('--value', 0);
-                document.getElementById('bfp-gauge').innerText = '0%';
-                document.getElementById('bfp-status').innerText = '-';
-                document.getElementById('bfp-gauge').className =
-                    'radial-progress mt-3 text-base-content/20 transition-all duration-500 font-bold';
-                document.getElementById('bfp-status').className =
-                    'mt-3 text-xs font-semibold text-base-content/40';
-
-                // Reset other fields
-                document.getElementById('lbm-display').innerText = '0';
-                document.getElementById('fat-mass-display').innerText = '0';
-                return;
-            }
-
-            const heightM = heightCm / 100;
-
-            // 1. BMI Calculation
-            let bmi = weight / (heightM * heightM);
-            bmi = parseFloat(bmi.toFixed(1));
-
-            // Update BMI Gauge
-            const bmiGauge = document.getElementById('bmi-gauge');
-            const bmiStatus = document.getElementById('bmi-status');
-            bmiGauge.style.setProperty('--value', Math.min((bmi / 40) * 100, 100));
-            bmiGauge.innerText = bmi;
-
-            if (bmi < 18.5) {
-                bmiGauge.className =
-                    'radial-progress mt-3 text-info transition-all duration-500 font-bold';
-                bmiStatus.innerText = {{ _('Underweight') | tojson }};
-                bmiStatus.className = 'mt-3 text-xs font-semibold text-info';
-            } else if (bmi < 25) {
-                bmiGauge.className =
-                    'radial-progress mt-3 text-success transition-all duration-500 font-bold';
-                bmiStatus.innerText = {{ _('Normal') | tojson }};
-                bmiStatus.className = 'mt-3 text-xs font-semibold text-success';
-            } else if (bmi < 30) {
-                bmiGauge.className =
-                    'radial-progress mt-3 text-warning transition-all duration-500 font-bold';
-                bmiStatus.innerText = {{ _('Overweight') | tojson }};
-                bmiStatus.className = 'mt-3 text-xs font-semibold text-warning';
-            } else {
-                bmiGauge.className =
-                    'radial-progress mt-3 text-error transition-all duration-500 font-bold';
-                bmiStatus.innerText = {{ _('Obesity') | tojson }};
-                bmiStatus.className = 'mt-3 text-xs font-semibold text-error';
-            }
-
-            // 2. BMR (Mifflin-St Jeor) & TDEE
-            let bmr = 0;
-            if (gender === 'male') {
-                bmr = 10 * weight + 6.25 * heightCm - 5 * age + 5;
-            } else {
-                bmr = 10 * weight + 6.25 * heightCm - 5 * age - 161;
-            }
-            let tdee = bmr * activity;
-
-            document.getElementById('bmr-display').innerText = Math.round(bmr);
-            document.getElementById('tdee-display').innerText = Math.round(tdee);
-
-            // 3. Body Fat Percentage (BFP) & Status
-            let bfp = 0;
-            const sexInt = gender === 'male' ? 1 : 0;
-            bfp = 1.2 * bmi + 0.23 * age - 10.8 * sexInt - 5.4;
-            bfp = Math.max(parseFloat(bfp.toFixed(1)), 0);
-
-            const bfpGauge = document.getElementById('bfp-gauge');
-            const bfpStatus = document.getElementById('bfp-status');
-            bfpGauge.style.setProperty('--value', Math.min(bfp, 100));
-            bfpGauge.innerText = bfp + '%';
-
-            let bfpText = '-';
-            let bfpColor = 'text-base-content/20';
-
-            if (gender === 'male') {
-                if (bfp < 6) {
-                    bfpText = {{ _('Essential fat') | tojson }};
-                    bfpColor = 'text-info';
-                } else if (bfp < 14) {
-                    bfpText = {{ _('Athletic') | tojson }};
-                    bfpColor = 'text-success';
-                } else if (bfp < 18) {
-                    bfpText = {{ _('Fit') | tojson }};
-                    bfpColor = 'text-success';
-                } else if (bfp < 25) {
-                    bfpText = {{ _('Acceptable') | tojson }};
-                    bfpColor = 'text-warning';
-                } else {
-                    bfpText = {{ _('Obesity') | tojson }};
-                    bfpColor = 'text-error';
-                }
-            } else {
-                if (bfp < 14) {
-                    bfpText = {{ _('Essential fat') | tojson }};
-                    bfpColor = 'text-info';
-                } else if (bfp < 21) {
-                    bfpText = {{ _('Athletic') | tojson }};
-                    bfpColor = 'text-success';
-                } else if (bfp < 25) {
-                    bfpText = {{ _('Fit') | tojson }};
-                    bfpColor = 'text-success';
-                } else if (bfp < 32) {
-                    bfpText = {{ _('Acceptable') | tojson }};
-                    bfpColor = 'text-warning';
-                } else {
-                    bfpText = {{ _('Obesity') | tojson }};
-                    bfpColor = 'text-error';
-                }
-            }
-
-            bfpGauge.className = `radial-progress mt-3 ${bfpColor} transition-all duration-500 font-bold`;
-            bfpStatus.innerText = bfpText;
-            bfpStatus.className = `mt-3 text-xs font-semibold ${bfpColor}`;
-
-            // 4. Lean Body Mass (LBM) & WHR & Fat Mass (KG)
-            let lbm = weight - weight * (bfp / 100);
-            let fatMass = weight - lbm;
-            let whr = 0;
-            if (waist && hip) {
-                whr = parseFloat((waist / hip).toFixed(2));
-            }
-
-            document.getElementById('lbm-display').innerText = parseFloat(lbm.toFixed(1));
-            document.getElementById('fat-mass-display').innerText = parseFloat(fatMass.toFixed(1));
-
-            // Send to backend
-            document.getElementById('input_bmi').value = bmi;
-            document.getElementById('input_bfp').value = bfp;
-            document.getElementById('input_bmr').value = Math.round(bmr);
-            document.getElementById('input_tdee').value = Math.round(tdee);
-            document.getElementById('input_lbm').value = parseFloat(lbm.toFixed(1));
-            document.getElementById('input_whr').value = whr;
-        }
-
-        document.querySelectorAll('.calc-trigger').forEach((input) => {
-            input.addEventListener('input', calculateMetrics);
-            input.addEventListener('change', calculateMetrics);
-        });
-
-        // Run immediately (DOMContentLoaded already fired for HTMX-loaded content)
-        calculateMetrics();
-
-        // --- Multi-image upload: preview + validation ---
-        (function () {
-            const MAX_FILES = 5;
-            const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
-            const VALID_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
-            const fileInput = document.getElementById('progress-photos-input');
-            const previewsContainer = document.getElementById('photo-previews');
-            const validationEl = document.getElementById('photo-validation');
-            let selectedFiles = [];
-
-            function showValidation(msg, isError = true) {
-                validationEl.textContent = msg;
-                validationEl.className =
-                    'mt-1 text-xs ' + (isError ? 'text-error' : 'text-success');
-            }
-
-            function clearValidation() {
-                validationEl.textContent = '';
-                validationEl.className = 'mt-1 text-xs';
-            }
-
-            function renderPreviews() {
-                previewsContainer.innerHTML = '';
-                selectedFiles.forEach((file, index) => {
-                    const reader = new FileReader();
-                    reader.onload = function (e) {
-                        const div = document.createElement('div');
-                        div.className = 'relative';
-                        div.innerHTML = `
-                            <img src="${e.target.result}" class="h-20 w-full rounded-selector border border-base-300 object-cover" />
-                            <button type="button" data-index="${index}"
-                                class="btn btn-error btn-circle btn-xs absolute -top-1.5 -right-1.5"
-                                aria-label="{{ _('Remove') }}"
-                            >✕</button>
-                        `;
-                        div.querySelector('button').addEventListener('click', function () {
-                            selectedFiles.splice(index, 1);
-                            syncFileInput();
-                            renderPreviews();
-                            clearValidation();
-                        });
-                        previewsContainer.appendChild(div);
-                    };
-                    reader.readAsDataURL(file);
-                });
-            }
-
-            function syncFileInput() {
-                // Replace FileList with current selectedFiles via DataTransfer
-                const dt = new DataTransfer();
-                selectedFiles.forEach((f) => dt.items.add(f));
-                fileInput.files = dt.files;
-            }
-
-            fileInput.addEventListener('change', function () {
-                const incoming = Array.from(this.files);
-
-                // Reset if total would exceed max
-                if (selectedFiles.length + incoming.length > MAX_FILES) {
-                    showValidation(
-                            {{ _('Maximum {0} files allowed ({1} selected)') | tojson }}
-                                .replace('{0}', MAX_FILES)
-                                .replace('{1}', selectedFiles.length)
-                        );
-                    this.value = '';
-                    return;
-                }
-
-                // Validate each incoming file
-                for (const file of incoming) {
-                    if (!VALID_TYPES.includes(file.type)) {
-                        showValidation({{ _('Only JPEG, PNG, WebP, GIF are allowed') | tojson }});
-                        this.value = '';
-                        return;
-                    }
-                    if (file.size > MAX_FILE_SIZE) {
-                        showValidation(
-                            {{ _('Each file must be at most 5MB ({0} {1}MB)') | tojson }}
-                                .replace('{0}', file.name)
-                                .replace('{1}', (file.size / 1024 / 1024).toFixed(1))
-                        );
-                        this.value = '';
-                        return;
-                    }
-                }
-
-                clearValidation();
-                selectedFiles = selectedFiles.concat(incoming);
-                renderPreviews();
-            });
-        })();
-    </script>
 {% endblock %}

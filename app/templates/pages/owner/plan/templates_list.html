@@ -1,8 +1,8 @@
 {% if plans and plans|length > 0 %}
-    <ul class="list overflow-hidden rounded-box border border-base-300 bg-base-100">
+    <div class="app-list">
         {% for t in plans %}
-            <li class="list-row items-center gap-3 px-4 py-3 transition-colors hover:bg-base-200/60">
-                <span class="grid size-10 shrink-0 place-items-center rounded-full bg-base-200 text-base-content/60" aria-hidden="true">
+            <div class="app-row">
+                <span class="app-row-icon" aria-hidden="true">
                     {% if t.type == 'diet' %}
                         {{ icon("apple", "size-5") }}
                     {% elif t.type == 'training' %}
@@ -11,9 +11,9 @@
                         {{ icon("tag", "size-5") }}
                     {% endif %}
                 </span>
-                <div class="min-w-0">
-                    <span class="block truncate text-sm font-semibold">{{ t.template_name or (_('Template') ~ ' ' ~ t.type) }}</span>
-                    <span class="block truncate text-xs text-base-content/55">
+                <div class="app-row-main">
+                    <span class="app-row-title">{{ t.template_name or (_('Template') ~ ' ' ~ t.type) }}</span>
+                    <span class="app-row-sub">
                         {% if t.type == 'diet' %}
                             {{ _('Diet') }}
                         {% elif t.type == 'training' %}
@@ -26,26 +26,22 @@
                 </div>
                 <div class="ms-auto flex shrink-0 items-center gap-1">
                     <button
-                        class="btn btn-soft btn-primary btn-sm"
-                        hx-get="/templates/{{ t.id }}/apply"
-                        hx-target="#modal-container"
-                        hx-swap="innerHTML"
-                        hx-boost="false"
+                        type="button"
+                        class="btn-gyme btn-gyme-soft btn-gyme-primary btn-gyme-sm"
+                        data-modal-open="/templates/{{ t.id }}/apply"
                     >
                         {{ _('Apply to trainee') }}
                     </button>
-                    <a href="/plans/{{ t.id }}" class="btn btn-ghost btn-square btn-sm" aria-label="{{ _('View') }}">
-                        {{ icon("chevron-right", "size-4 text-base-content/40") }}
+                    <a href="/plans/{{ t.id }}" class="btn-gyme btn-gyme-ghost btn-gyme-sm" aria-label="{{ _('View') }}">
+                        {{ icon("chevron-right", "size-4") }}
                     </a>
                 </div>
-            </li>
+            </div>
         {% endfor %}
-    </ul>
+    </div>
 {% else %}
-    <div class="card border border-dashed border-base-300 bg-base-100">
-        <div class="card-body items-center py-12 text-center">
-            <p class="text-sm text-base-content/60">{{ _('No templates created yet.') }}</p>
-            <a href="/plans/new?template=true" class="btn btn-primary btn-sm mt-3">{{ _('Create new template') }}</a>
-        </div>
+    <div class="app-empty">
+        <p class="app-empty-text">{{ _('No templates created yet.') }}</p>
+        <a href="/plans/new?template=true" class="btn-gyme btn-gyme-primary btn-gyme-sm mt-2">{{ _('Create new template') }}</a>
     </div>
 {% endif %}

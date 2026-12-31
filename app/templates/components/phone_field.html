@@ -1,37 +1,26 @@
 {% set phone_name = phone_name | default("phone") %}
 {% set phone_label = phone_label | default(_("Phone")) %}
 {% set phone_value = phone_value | default("") %}
-{% set phone_required = phone_required | default("required") %}
-
-<div class="w-full" x-data='phoneField({{ phone_value|tojson }})'>
-    <label class="input w-full">
-        <span class="label">{{ phone_label }}</span>
-        <div class="flex w-full min-w-0 items-center gap-1">
-            <div class="relative shrink-0">
-                <select
-                    class="select select-ghost w-auto min-w-0 appearance-none bg-transparent ps-0 pe-5 text-sm tabular-nums"
-                    aria-label="{{ _('Country code') }}"
-                    x-model="dialCode"
-                    x-init="$nextTick(() => { $el.value = dialCode; })"
-                    @change="sync()"
-                    {{ phone_required }}
-                >
-                    <template x-for="c in countries" :key="c.dial">
-                        <option :value="'+' + c.dial" x-text="'+' + c.dial"></option>
-                    </template>
-                </select>
-            </div>
-            <input
-                type="tel"
-                inputmode="numeric"
-                autocomplete="tel-national"
-                class="w-full min-w-0 bg-transparent tabular-nums outline-none"
-                placeholder="{{ _('Phone number') }}"
-                x-model="nationalNumber"
-                @input="onNationalInput($event)"
-                {{ phone_required }}
-            />
-        </div>
-    </label>
-    <input type="hidden" name="{{ phone_name }}" x-model="phone" value="{{ phone_value }}" />
-</div>
+{% set is_required = (phone_required | default("required")) not in [none, false, "", "false"] %}
+{% set dial_codes = [
+    "+1", "+7", "+20", "+27", "+30", "+31", "+32", "+33", "+34", "+36", "+39", "+40",
+    "+41", "+43", "+44", "+45", "+46", "+47", "+48", "+49", "+51", "+52", "+54", "+55",
+    "+56", "+57", "+60", "+61", "+62", "+63", "+64", "+65", "+66", "+81", "+82", "+84",
+    "+86", "+90", "+91", "+92", "+93", "+94", "+212", "+213", "+216", "+234", "+254",
+    "+351", "+353", "+358", "+359", "+374", "+380", "+381", "+385", "+420", "+421",
+    "+852", "+880", "+886", "+961", "+962", "+965", "+966", "+968", "+971", "+972",
+    "+973", "+974", "+994", "+995",
+] %}
+{% set phone_props = {
+    "name": phone_name,
+    "label": phone_label,
+    "placeholder": _("Phone number"),
+    "value": phone_value or "",
+    "required": is_required,
+    "codes": dial_codes,
+    "labels": {
+        "countryCode": _("Country code"),
+        "phoneNumber": _("Phone number"),
+    },
+} %}
+<div data-island="phone-field" data-props='{{ phone_props | tojson }}'></div>

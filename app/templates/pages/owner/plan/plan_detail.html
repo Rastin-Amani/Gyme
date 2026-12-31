@@ -6,155 +6,133 @@
             (plan.template_name or _('Untitled')) if plan.is_template | string | lower == 'true' else ((plan.expand['trainee'].expand['user'].first_name ~ ' ' ~ plan.expand['trainee'].expand['user'].last_name) if plan.expand and 'trainee' in plan.expand and plan.expand['trainee'].expand and 'user' in plan.expand['trainee'].expand else '-'),
             (_('Template') ~ ' · ' ~ plan.type|capitalize) if plan.is_template | string | lower == 'true' else ((_('Training plan') if plan.type == 'training' else (_('Diet plan') if plan.type == 'diet' else _('Steroid plan'))))
         ) %}
-                <a href="/plans/{{ plan.id }}/edit" class="btn">{{ _('Edit') }}</a>
-                <button
-                    hx-get="/plans/{{ plan.id }}/confirm-delete"
-                    hx-target="#modal-container"
-                    class="btn btn-soft btn-error"
-                >
-                    {{ _('Delete') }}
-                </button>
+            <a href="/plans/{{ plan.id }}/edit" class="btn-gyme btn-gyme-outline btn-gyme-sm">{{ _('Edit') }}</a>
+            <button
+                type="button"
+                class="btn-gyme btn-gyme-danger btn-gyme-sm"
+                data-modal-open="/plans/{{ plan.id }}/confirm-delete"
+            >
+                {{ _('Delete') }}
+            </button>
         {% endcall %}
 
-        <div class="card border border-base-300 bg-base-100">
-            <ul class="list">
-                <li class="list-row items-center">
-                    <span class="text-sm text-base-content/60">{{ _('Type') }}</span>
-                    <span class="ms-auto text-sm font-medium">
-                        {% if plan.type == 'diet' %}
-                            {{ _('Diet') }}
-                        {% elif plan.type == 'training' %}
-                            {{ _('Training') }}
-                        {% else %}
-                            {{ _('Steroid') }}
-                        {% endif %}
-                    </span>
-                </li>
-                <li class="list-row items-center">
-                    <span class="text-sm text-base-content/60">{{ _('Days per week') }}</span>
-                    <span class="ms-auto text-sm font-medium tabular-nums">{{ plan.days_per_week or '-' }}</span>
-                </li>
-                <li class="list-row items-center">
-                    <span class="text-sm text-base-content/60">{{ _('Status') }}</span>
-                    <span class="ms-auto">
-                        {% if plan.status == 'active' %}
-                            <span class="badge badge-soft badge-success badge-sm">{{ _('Active') }}</span>
-                        {% elif plan.status == 'inactive' %}
-                            <span class="badge badge-soft badge-error badge-sm">{{ _('Inactive') }}</span>
-                        {% else %}
-                            <span class="text-sm text-base-content/50">-</span>
-                        {% endif %}
-                    </span>
-                </li>
+        <div class="app-card mt-4">
+            <div class="app-info-row">
+                <span class="app-info-label">{{ _('Type') }}</span>
+                <span class="app-info-value">
+                    {% if plan.type == 'diet' %}
+                        {{ _('Diet') }}
+                    {% elif plan.type == 'training' %}
+                        {{ _('Training') }}
+                    {% else %}
+                        {{ _('Steroid') }}
+                    {% endif %}
+                </span>
+            </div>
+            <div class="app-info-row">
+                <span class="app-info-label">{{ _('Days per week') }}</span>
+                <span class="app-info-value tabular-nums">{{ plan.days_per_week or '-' }}</span>
+            </div>
+            <div class="app-info-row">
+                <span class="app-info-label">{{ _('Status') }}</span>
+                <span class="app-info-value">
+                    {% if plan.status == 'active' %}
+                        <span class="app-badge app-badge-sm app-badge-success">{{ _('Active') }}</span>
+                    {% elif plan.status == 'inactive' %}
+                        <span class="app-badge app-badge-sm app-badge-error">{{ _('Inactive') }}</span>
+                    {% else %}
+                        <span class="text-muted-foreground">-</span>
+                    {% endif %}
+                </span>
+            </div>
 
-                {% if plan.is_template | string | lower != 'true' %}
-                    <li class="list-row items-center">
-                        <span class="text-sm text-base-content/60">{{ _('Coach') }}</span>
-                        <span class="ms-auto text-sm font-medium">
-                            {{ (plan.expand['coach'].first_name ~ ' ' ~ plan.expand['coach'].last_name) if plan.expand and 'coach' in plan.expand and plan.expand['coach'] else '-' }}
-                        </span>
-                    </li>
-                    <li class="list-row items-center">
-                        <span class="text-sm text-base-content/60">{{ _('Start date') }}</span>
-                        <span class="ms-auto text-sm font-medium">{{ plan.start_date | jalali_date or '-' }}</span>
-                    </li>
-                    <li class="list-row items-center">
-                        <span class="text-sm text-base-content/60">{{ _('End date') }}</span>
-                        <span class="ms-auto text-sm font-medium">{{ plan.end_date | jalali_date or '-' }}</span>
-                    </li>
-                {% endif %}
+            {% if plan.is_template | string | lower != 'true' %}
+                <div class="app-info-row">
+                    <span class="app-info-label">{{ _('Coach') }}</span>
+                    <span class="app-info-value">
+                        {{ (plan.expand['coach'].first_name ~ ' ' ~ plan.expand['coach'].last_name) if plan.expand and 'coach' in plan.expand and plan.expand['coach'] else '-' }}
+                    </span>
+                </div>
+                <div class="app-info-row">
+                    <span class="app-info-label">{{ _('Start date') }}</span>
+                    <span class="app-info-value">{{ plan.start_date | jalali_date or '-' }}</span>
+                </div>
+                <div class="app-info-row">
+                    <span class="app-info-label">{{ _('End date') }}</span>
+                    <span class="app-info-value">{{ plan.end_date | jalali_date or '-' }}</span>
+                </div>
+            {% endif %}
 
-                {% if plan.notes and plan.notes != "" %}
-                    <li class="list-row items-start">
-                        <span class="text-sm text-base-content/60">{{ _('Notes') }}</span>
-                        <p class="ms-auto max-w-[70%] text-end text-sm whitespace-pre-line text-base-content/80">{{ plan.notes }}</p>
-                    </li>
-                {% endif %}
-            </ul>
+            {% if plan.notes and plan.notes != "" %}
+                <div class="app-info-row">
+                    <span class="app-info-label">{{ _('Notes') }}</span>
+                    <p class="app-info-value is-multiline">{{ plan.notes }}</p>
+                </div>
+            {% endif %}
         </div>
 
         {% if plan.is_template | string | lower == 'true' %}
             <button
-                class="btn btn-primary btn-block mt-4"
+                class="btn-gyme btn-gyme-primary btn-gyme-block mt-4"
                 type="button"
-                hx-get="/templates/{{ plan.id }}/apply"
-                hx-target="#modal-container"
-                hx-swap="innerHTML"
-                hx-boost="false"
+                data-modal-open="/templates/{{ plan.id }}/apply"
             >
                 {{ _('Apply to trainee') }}
             </button>
         {% endif %}
 
-        <div class="mt-8 mb-3 flex items-center justify-between gap-3">
-            <h2 class="text-xs font-semibold tracking-wide text-base-content/50 uppercase">{{ _('Plan items') }}</h2>
+        <div class="app-section-head mt-8 mb-3">
+            <h2 class="section-label">{{ _('Plan items') }}</h2>
             <button
-                class="btn btn-primary btn-sm"
+                class="btn-gyme btn-gyme-primary btn-gyme-sm"
                 type="button"
-                hx-get="/items/new?plan_type={{ plan.type }}&plan_id={{ plan.id }}"
-                hx-target="#modal-container"
-                hx-swap="innerHTML"
-                hx-boost="false"
+                data-modal-open="/items/new?plan_type={{ plan.type }}&plan_id={{ plan.id }}"
             >
                 {{ icon("plus", "size-4") }}
                 {{ _('Add item') }}
             </button>
         </div>
 
-        <div
-            id="items-list-content"
-            class="flex flex-col gap-3"
-            data-enter
-            hx-get="/plans/{{ plan.id }}"
-            hx-trigger="performListRefresh from:body"
-            hx-select="#items-list-content"
-            hx-swap="outerHTML"
-        >
+        <div id="items-list-content" class="flex flex-col gap-3" data-enter>
             {% for item in item.items %}
-                <article class="card border border-base-300 bg-base-100 transition-colors hover:border-base-content/20">
-                    <div class="card-body flex-row items-start justify-between gap-3 p-4">
+                <article class="app-card app-card-hover">
+                    <div class="app-card-body flex-row items-start justify-between gap-3">
                         <div class="min-w-0">
                             {% if plan.type == 'diet' %}
-                                <span class="badge badge-soft badge-sm">{{ item.meal_name or _('Meal') }}</span>
+                                <span class="app-badge app-badge-sm app-badge-sulfur">{{ item.meal_name or _('Meal') }}</span>
                                 <h3 class="mt-2 text-sm font-semibold">{{ item.name }}</h3>
-                                <p class="mt-1 text-sm text-base-content/60">
+                                <p class="mt-1 text-sm text-muted-foreground">
                                     {{ item.name }} · {{ _('Quantity:') }} {{ item.quantity }}
                                 </p>
                             {% elif plan.type == 'steroid' %}
-                                <span class="badge badge-soft badge-sm">{{ _('Medication/Supplement') }}</span>
+                                <span class="app-badge app-badge-sm app-badge-ink">{{ _('Medication/Supplement') }}</span>
                                 <h3 class="mt-2 text-sm font-semibold">{{ item.name }}</h3>
-                                <p class="mt-1 text-sm text-base-content/60">{{ _('Day:') }} {{ item.seq or '-' }}</p>
+                                <p class="mt-1 text-sm text-muted-foreground">{{ _('Day:') }} {{ item.seq or '-' }}</p>
                             {% elif plan.type == 'training' %}
-                                <span class="badge badge-soft badge-sm">{{ _('Day') }} {{ item.seq }}</span>
+                                <span class="app-badge app-badge-sm app-badge-sulfur">{{ _('Day') }} {{ item.seq }}</span>
                                 <h3 class="mt-2 text-sm font-semibold">{{ item.name }}</h3>
-                                <p class="mt-1 text-sm text-base-content/60 tabular-nums">
+                                <p class="mt-1 text-sm text-muted-foreground tabular-nums">
                                     {{ _('Sets:') }} {{ item.sets }} · {{ _('Reps:') }} {{ item.reps }} · {{ _('Weight:') }} {{ item.weight }} {{ _('kg') }}
                                 </p>
                             {% else %}
-                                <p class="text-sm text-base-content/60">{{ item.name }}</p>
+                                <p class="text-sm text-muted-foreground">{{ item.name }}</p>
                             {% endif %}
                             {% if item.notes %}
-                                <p class="mt-2 text-xs text-base-content/55">{{ _('Notes:') }} {{ item.notes }}</p>
+                                <p class="mt-2 text-xs text-muted-foreground">{{ _('Notes:') }} {{ item.notes }}</p>
                             {% endif %}
                         </div>
                         <button
                             type="button"
-                            class="btn btn-ghost btn-sm shrink-0"
-                            hx-get="/items/{{ item.id }}/edit?plan_type={{ plan.type }}"
-                            hx-target="#modal-container"
-                            hx-swap="innerHTML"
-                            hx-boost="false"
-                            hx-select="unset"
+                            class="btn-gyme btn-gyme-ghost btn-gyme-sm shrink-0"
+                            data-modal-open="/items/{{ item.id }}/edit?plan_type={{ plan.type }}"
                         >
                             {{ _('Edit') }}
                         </button>
                     </div>
                 </article>
             {% else %}
-                <div class="card border border-dashed border-base-300 bg-base-100">
-                    <div class="card-body items-center py-12 text-center">
-                        <p class="text-sm text-base-content/60">{{ _('No items recorded.') }}</p>
-                    </div>
+                <div class="app-empty">
+                    <p class="app-empty-text">{{ _('No items recorded.') }}</p>
                 </div>
             {% endfor %}
         </div>

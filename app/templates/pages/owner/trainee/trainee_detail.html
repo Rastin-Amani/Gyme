@@ -8,167 +8,161 @@
         initial=(trainee.expand['user'].first_name[0] if trainee.expand and 'user' in trainee.expand and trainee.expand['user'].first_name else '?'),
         action_href='/trainees/' ~ trainee.id ~ '/edit',
         action_label=_('Edit'),
+        delete_href='/trainees/' ~ trainee.id ~ '/confirm-delete',
+        delete_label=_('Delete'),
     ) }}
 
     {% set gender_map = {'male': _('Male'), 'female': _('Female')} %}
-    <div class="card border border-base-300 bg-base-100">
-        <ul class="list">
-            <li class="list-row items-center">
-                <span class="text-sm text-base-content/60">{{ _('Phone') }}</span>
-                <span class="ms-auto text-sm font-medium">{% if trainee.expand and 'user' in trainee.expand %}{{ trainee.expand['user'].phone or '-' }}{% else %}-{% endif %}</span>
-            </li>
-            <li class="list-row items-center">
-                <span class="text-sm text-base-content/60">{{ _('Gender') }}</span>
-                <span class="ms-auto text-sm font-medium">{{ gender_map.get(trainee.gender, '-') }}</span>
-            </li>
-            <li class="list-row items-center">
-                <span class="text-sm text-base-content/60">{{ _('Date of birth') }}</span>
-                <span class="ms-auto text-sm font-medium">{{ trainee.birthdate|jalali_date or '-' }}</span>
-            </li>
-            <li class="list-row items-center">
-                <span class="text-sm text-base-content/60">{{ _('Height') }}</span>
-                <span class="ms-auto text-sm font-medium tabular-nums">{{ trainee.height or '-' }}</span>
-            </li>
-            <li class="list-row items-center">
-                <span class="text-sm text-base-content/60">{{ _('Weight') }}</span>
-                <span class="ms-auto text-sm font-medium tabular-nums">{{ trainee.weight or '-' }}</span>
-            </li>
-            <li class="list-row items-center">
-                <span class="text-sm text-base-content/60">{{ _('Blood type') }}</span>
-                <span class="ms-auto text-sm font-medium">{{ trainee.blood_type or '-' }}</span>
-            </li>
-        </ul>
+    <div class="app-card mt-4">
+        <div class="app-info-row">
+            <span class="app-info-label">{{ _('Phone') }}</span>
+            <span class="app-info-value">{% if trainee.expand and 'user' in trainee.expand %}{{ trainee.expand['user'].phone or '-' }}{% else %}-{% endif %}</span>
+        </div>
+        <div class="app-info-row">
+            <span class="app-info-label">{{ _('Gender') }}</span>
+            <span class="app-info-value">{{ gender_map.get(trainee.gender, '-') }}</span>
+        </div>
+        <div class="app-info-row">
+            <span class="app-info-label">{{ _('Date of birth') }}</span>
+            <span class="app-info-value">{{ trainee.birthdate|jalali_date or '-' }}</span>
+        </div>
+        <div class="app-info-row">
+            <span class="app-info-label">{{ _('Height') }}</span>
+            <span class="app-info-value tabular-nums">{{ trainee.height or '-' }}</span>
+        </div>
+        <div class="app-info-row">
+            <span class="app-info-label">{{ _('Weight') }}</span>
+            <span class="app-info-value tabular-nums">{{ trainee.weight or '-' }}</span>
+        </div>
+        <div class="app-info-row">
+            <span class="app-info-label">{{ _('Blood type') }}</span>
+            <span class="app-info-value">{{ trainee.blood_type or '-' }}</span>
+        </div>
     </div>
 
     {% if trainee.notes %}
-        <div class="mt-4 rounded-box border border-base-300 bg-base-200/50 p-4">
-            <p class="text-sm whitespace-pre-line text-base-content/80">{{ trainee.notes }}</p>
+        <div class="app-note mt-4">
+            <span class="app-note-label">{{ _('Notes') }}</span>
+            <p class="app-note-text">{{ trainee.notes }}</p>
         </div>
     {% endif %}
 
     {% if trainee.training_history or trainee.steroid_history or trainee.supplement_history or trainee.limitations %}
         {{ section_title(_('Additional information')) }}
-        <div class="card border border-base-300 bg-base-100">
-            <ul class="list">
-                {% if trainee.training_history %}
-                    <li class="list-row items-center">
-                        <span class="text-sm text-base-content/60">{{ _('Training history') }}</span>
-                        <span class="ms-auto text-sm font-medium">{{ trainee.training_history|jalali_year }}</span>
-                    </li>
-                {% endif %}
-                {% if trainee.steroid_history %}
-                    <li class="list-row items-center">
-                        <span class="text-sm text-base-content/60">{{ _('Steroid history') }}</span>
-                        <span class="ms-auto text-sm font-medium">{{ trainee.steroid_history }}</span>
-                    </li>
-                {% endif %}
-                {% if trainee.supplement_history %}
-                    <li class="list-row items-center">
-                        <span class="text-sm text-base-content/60">{{ _('Supplement history') }}</span>
-                        <span class="ms-auto text-sm font-medium">{{ trainee.supplement_history }}</span>
-                    </li>
-                {% endif %}
-                {% if trainee.limitations %}
-                    <li class="list-row items-center">
-                        <span class="text-sm text-base-content/60">{{ _('Abnormalities and illnesses') }}</span>
-                        <span class="ms-auto text-sm font-medium">{{ trainee.limitations }}</span>
-                    </li>
-                {% endif %}
-            </ul>
+        <div class="app-card">
+            {% if trainee.training_history %}
+                <div class="app-info-row">
+                    <span class="app-info-label">{{ _('Training history') }}</span>
+                    <span class="app-info-value">{{ trainee.training_history }}</span>
+                </div>
+            {% endif %}
+            {% if trainee.steroid_history %}
+                <div class="app-info-row">
+                    <span class="app-info-label">{{ _('Steroid history') }}</span>
+                    <span class="app-info-value">{{ trainee.steroid_history }}</span>
+                </div>
+            {% endif %}
+            {% if trainee.supplement_history %}
+                <div class="app-info-row">
+                    <span class="app-info-label">{{ _('Supplement history') }}</span>
+                    <span class="app-info-value">{{ trainee.supplement_history }}</span>
+                </div>
+            {% endif %}
+            {% if trainee.limitations %}
+                <div class="app-info-row">
+                    <span class="app-info-label">{{ _('Abnormalities and illnesses') }}</span>
+                    <span class="app-info-value">{{ trainee.limitations }}</span>
+                </div>
+            {% endif %}
         </div>
     {% endif %}
 
     {{ section_title(_('History')) }}
 
     {% if progress_logs %}
-        <div
-            id="progress-logs-content"
-            class="flex flex-col gap-3"
-            hx-get="/trainees/{{ trainee.id }}"
-            hx-trigger="performListRefresh from:body"
-            hx-select="#progress-logs-content"
-            hx-swap="outerHTML"
-        >
+        <div id="progress-logs-content" class="flex flex-col gap-3">
             {% for log in progress_logs %}
-                <details class="collapse collapse-arrow border border-base-300 bg-base-100">
-                    <summary class="collapse-title flex min-h-12 items-center gap-2 text-sm font-semibold">
+                <details class="app-log">
+                    <summary class="app-log-summary">
+                        <span class="app-log-chevron" aria-hidden="true">{{ icon("chevron-right", "size-4") }}</span>
                         <span>{{ log.created|jalali_date }}</span>
                         {% if log.progress_photos %}
-                            <span class="badge badge-soft badge-secondary badge-sm">
+                            <span class="app-badge app-badge-sm app-badge-pine ms-auto">
                                 {{ log.progress_photos|length }}
                                 {{ icon("camera", "size-3.5") }}
                             </span>
                         {% endif %}
                     </summary>
-                    <div class="collapse-content">
-                        <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                            <div class="rounded-box bg-base-200/60 p-3 text-center">
-                                <span class="block text-xs text-base-content/55">{{ _('Height') }}</span>
-                                <span class="mt-1 block text-lg font-semibold tabular-nums">{{ log.height or '-' }}</span>
+                    <div class="app-log-body">
+                        <div class="app-log-grid">
+                            <div class="app-log-metric">
+                                <span class="app-log-metric-label">{{ _('Height') }}</span>
+                                <span class="app-log-metric-value">{{ log.height or '-' }}</span>
                             </div>
-                            <div class="rounded-box bg-base-200/60 p-3 text-center">
-                                <span class="block text-xs text-base-content/55">{{ _('Weight') }}</span>
-                                <span class="mt-1 block text-lg font-semibold tabular-nums">{{ log.weight or '-' }}</span>
+                            <div class="app-log-metric">
+                                <span class="app-log-metric-label">{{ _('Weight') }}</span>
+                                <span class="app-log-metric-value">{{ log.weight or '-' }}</span>
                             </div>
-                            <div class="rounded-box bg-base-200/60 p-3 text-center">
-                                <span class="block text-xs text-base-content/55">{{ _('BMI') }}</span>
-                                <span class="mt-1 block text-lg font-semibold tabular-nums">{{ log.bmi|round(1) if log.bmi else '-' }}</span>
+                            <div class="app-log-metric">
+                                <span class="app-log-metric-label">{{ _('BMI') }}</span>
+                                <span class="app-log-metric-value">{{ log.bmi|round(1) if log.bmi else '-' }}</span>
                             </div>
-                            <div class="rounded-box bg-base-200/60 p-3 text-center">
-                                <span class="block text-xs text-base-content/55">{{ _('Body fat %') }}</span>
-                                <span class="mt-1 block text-lg font-semibold tabular-nums">{{ log.bfp|round(1) if log.bfp else '-' }}%</span>
+                            <div class="app-log-metric">
+                                <span class="app-log-metric-label">{{ _('Body fat %') }}</span>
+                                <span class="app-log-metric-value">{{ log.bfp|round(1) if log.bfp else '-' }}%</span>
                             </div>
-                            <div class="rounded-box bg-base-200/60 p-3 text-center">
-                                <span class="block text-xs text-base-content/55">{{ _('Lean body mass') }}</span>
-                                <span class="mt-1 block text-lg font-semibold tabular-nums">{{ log.lbm|round(1) if log.lbm else '-' }} {{ _('kg') }}</span>
+                            <div class="app-log-metric">
+                                <span class="app-log-metric-label">{{ _('Lean body mass') }}</span>
+                                <span class="app-log-metric-value">{{ log.lbm|round(1) if log.lbm else '-' }} {{ _('kg') }}</span>
                             </div>
-                            <div class="rounded-box bg-base-200/60 p-3 text-center">
-                                <span class="block text-xs text-base-content/55">{{ _('Basal metabolic rate') }}</span>
-                                <span class="mt-1 block text-lg font-semibold tabular-nums">{{ log.bmr|int if log.bmr else '-' }} {{ _('kcal') }}</span>
+                            <div class="app-log-metric">
+                                <span class="app-log-metric-label">{{ _('Basal metabolic rate') }}</span>
+                                <span class="app-log-metric-value">{{ log.bmr|int if log.bmr else '-' }} {{ _('kcal') }}</span>
                             </div>
-                            <div class="rounded-box bg-base-200/60 p-3 text-center">
-                                <span class="block text-xs text-base-content/55">{{ _('Activity-adjusted metabolism') }}</span>
-                                <span class="mt-1 block text-lg font-semibold tabular-nums">{{ log.tdee|int if log.tdee else '-' }} {{ _('kcal') }}</span>
+                            <div class="app-log-metric">
+                                <span class="app-log-metric-label">{{ _('Activity-adjusted metabolism') }}</span>
+                                <span class="app-log-metric-value">{{ log.tdee|int if log.tdee else '-' }} {{ _('kcal') }}</span>
                             </div>
-                            <div class="rounded-box bg-base-200/60 p-3 text-center">
-                                <span class="block text-xs text-base-content/55">{{ _('Waist-to-hip ratio') }}</span>
-                                <span class="mt-1 block text-lg font-semibold tabular-nums">{{ log.whr|round(2) if log.whr else '-' }}</span>
+                            <div class="app-log-metric">
+                                <span class="app-log-metric-label">{{ _('Waist-to-hip ratio') }}</span>
+                                <span class="app-log-metric-value">{{ log.whr|round(2) if log.whr else '-' }}</span>
                             </div>
                         </div>
 
                         {% if log.progress_photos %}
-                            <p class="mt-4 mb-2 text-xs text-base-content/55">{{ _('Progress photos') }} ({{ log.progress_photos|length }})</p>
-                            <div class="grid grid-cols-3 gap-2 sm:grid-cols-4">
-                                {% for photo in log.progress_photos %}
-                                    <button
-                                        type="button"
-                                        class="overflow-hidden rounded-selector border border-base-300 transition-opacity hover:opacity-80"
-                                        onclick="document.getElementById('photo-{{ log.id }}-{{ loop.index0 }}').showModal()"
-                                        aria-label="{{ _('Progress photo') }}"
-                                    >
-                                        <img src="{{ pb_files_url }}{{ log.collection_id }}/{{ log.id }}/{{ photo }}?thumb=100x100"
-                                             alt=""
-                                             class="h-24 w-full object-cover"
-                                             loading="lazy" />
-                                    </button>
-                                {% endfor %}
+                            <div>
+                                <p class="mb-2 text-xs text-muted-foreground">{{ _('Progress photos') }} ({{ log.progress_photos|length }})</p>
+                                <div class="app-photo-grid">
+                                    {% for photo in log.progress_photos %}
+                                        <button
+                                            type="button"
+                                            class="app-photo-btn"
+                                            onclick="document.getElementById('photo-{{ log.id }}-{{ loop.index0 }}').showModal()"
+                                            aria-label="{{ _('Progress photo') }}"
+                                        >
+                                            <img src="{{ pb_files_url }}{{ log.collection_id }}/{{ log.id }}/{{ photo }}?thumb=100x100"
+                                                 alt=""
+                                                 class="app-photo-img"
+                                                 loading="lazy" />
+                                        </button>
+                                    {% endfor %}
+                                </div>
                             </div>
                         {% endif %}
 
                         {% if log.notes %}
-                            <div class="mt-3 rounded-box border border-base-300 bg-base-200/40 p-4">
-                                <span class="block text-xs text-base-content/55">{{ _('Notes') }}</span>
-                                <p class="mt-1 text-sm whitespace-pre-line text-base-content/80">{{ log.notes }}</p>
+                            <div class="app-note">
+                                <span class="app-note-label">{{ _('Notes') }}</span>
+                                <p class="app-note-text">{{ log.notes }}</p>
                             </div>
                         {% endif %}
 
-                        <div class="mt-4">
-                            <button class="btn btn-ghost btn-sm btn-block"
-                                    hx-get="/progress-log/{{ log.id }}/edit"
-                                    hx-target="#modal-container"
-                                    hx-trigger="click"
-                                    hx-select="unset"
-                                    hx-swap="innerHTML">
+                        <div>
+                            <button
+                                type="button"
+                                class="btn-gyme btn-gyme-ghost btn-gyme-sm btn-gyme-block"
+                                data-modal-open="/progress-log/{{ log.id }}/edit"
+                            >
                                 {{ icon("pencil", "size-4") }}
                                 {{ _('Edit') }}
                             </button>
@@ -178,14 +172,12 @@
             {% endfor %}
         </div>
     {% else %}
-        <div class="card border border-dashed border-base-300 bg-base-100">
-            <div class="card-body items-center py-12 text-center">
-                <p class="text-sm text-base-content/60">{{ _('No assessments recorded yet!') }}</p>
-            </div>
+        <div class="app-empty">
+            <p class="app-empty-text">{{ _('No assessments recorded yet!') }}</p>
         </div>
     {% endif %}
 
-    <a href="/progress-log/new/{{ trainee.id }}" class="btn btn-primary btn-block mt-4">
+    <a href="/progress-log/new/{{ trainee.id }}" class="btn-gyme btn-gyme-primary btn-gyme-block mt-4">
         {{ icon("plus", "size-4") }}
         {{ _('Record assessment') }}
     </a>
@@ -195,11 +187,11 @@
     {% if plan_list %}
         <div class="flex flex-col gap-3">
             {% for plan in plan_list %}
-                <article class="card border border-base-300 bg-base-100 transition-colors hover:border-base-content/20">
-                    <div class="card-body flex-row items-center justify-between gap-3 p-4">
+                <article class="app-card app-card-hover">
+                    <div class="app-card-body flex-row items-center justify-between gap-3">
                         <div class="min-w-0">
                             <div class="flex items-center gap-2">
-                                <span class="grid size-8 shrink-0 place-items-center rounded-full bg-base-200 text-base-content/60" aria-hidden="true">
+                                <span class="app-row-icon" aria-hidden="true">
                                     {% if plan.type == 'training' %}
                                         {{ icon("dumbbell", "size-4") }}
                                     {% elif plan.type == 'diet' %}
@@ -208,42 +200,38 @@
                                         {{ icon("tag", "size-4") }}
                                     {% endif %}
                                 </span>
-                                <h3 class="truncate text-sm font-semibold">
+                                <h3 class="app-card-title">
                                     {% if plan.type == 'training' %}{{ _('Training plan') }}{% elif plan.type == 'diet' %}{{ _('Diet plan') }}{% else %}{{ _('Steroid plan') }}{% endif %}
                                 </h3>
                             </div>
-                            <p class="mt-1 text-xs text-base-content/55">
+                            <p class="mt-1 text-xs text-muted-foreground">
                                 {% if plan.status == 'active' %}{{ _('Active') }}{% elif plan.status == 'inactive' %}{{ _('Inactive') }}{% else %}{{ _('Draft') }}{% endif %}
                                 · {{ plan.start_date|jalali_date or '-' }} — {{ plan.end_date|jalali_date or '-' }}
                             </p>
                         </div>
-                        <a href="/plans/{{ plan.id }}" class="btn btn-ghost btn-sm shrink-0">{{ _('View') }}</a>
+                        <a href="/plans/{{ plan.id }}" class="btn-gyme btn-gyme-ghost btn-gyme-sm shrink-0">{{ _('View') }}</a>
                     </div>
                 </article>
             {% endfor %}
         </div>
     {% else %}
-        <div class="card border border-dashed border-base-300 bg-base-100">
-            <div class="card-body items-center py-12 text-center">
-                <p class="text-sm text-base-content/60">{{ _('No plans recorded yet!') }}</p>
-            </div>
+        <div class="app-empty">
+            <p class="app-empty-text">{{ _('No plans recorded yet!') }}</p>
         </div>
     {% endif %}
 </div>
 
-{# Photo lightbox — native dialog, DaisyUI modal #}
+{# Photo lightbox — native dialog #}
 {% if progress_logs %}
     {% for log in progress_logs %}
         {% if log.progress_photos %}
             {% for photo in log.progress_photos %}
-                <dialog id="photo-{{ log.id }}-{{ loop.index0 }}" class="modal">
-                    <div class="modal-box max-w-[95vw] bg-transparent p-0 shadow-none">
-                        <img src="{{ pb_files_url }}{{ log.collection_id }}/{{ log.id }}/{{ photo }}"
-                             alt="{{ _('Full progress photo') }}"
-                             class="mx-auto max-h-[85vh] w-auto rounded-box object-contain" />
-                    </div>
-                    <form method="dialog" class="modal-backdrop">
-                        <button>{{ _('Close') }}</button>
+                <dialog id="photo-{{ log.id }}-{{ loop.index0 }}" class="app-lightbox">
+                    <img src="{{ pb_files_url }}{{ log.collection_id }}/{{ log.id }}/{{ photo }}"
+                         alt="{{ _('Full progress photo') }}"
+                         class="app-lightbox-img" />
+                    <form method="dialog">
+                        <button type="submit" class="app-lightbox-close" aria-label="{{ _('Close') }}">&times;</button>
                     </form>
                 </dialog>
             {% endfor %}

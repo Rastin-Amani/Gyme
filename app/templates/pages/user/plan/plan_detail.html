@@ -31,192 +31,172 @@
             badge_tone='success' if plan.status == 'active' else ('error' if plan.status == 'inactive' else 'ghost'),
         ) }}
 
-        {# 🟢 2. Safely Extract Items & Unique Days (Sequences) #}
+        {# Safely extract items & unique days (sequences) #}
         {% set item_list = item.items if item.items is defined else item %}
         {% set seqs = item_list | map(attribute='seq') | unique | sort | list %}
 
         {% if seqs and seqs | length > 0 %}
-            <div class="sticky top-14 z-20 -mx-4 mb-4 bg-base-100/85 px-4 py-2 backdrop-blur-xl sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
-                <div role="tablist" class="tabs tabs-box w-full overflow-x-auto bg-base-200 p-1">
-                    {% for seq in seqs %}
-                        <a
-                            role="tab"
-                            id="btn-seq-{{ seq }}"
-                            class="tab shrink-0 whitespace-nowrap px-5 {% if loop.first %}tab-active{% endif %}"
-                            aria-selected="{{ 'true' if loop.first else 'false' }}"
-                            onclick="showSeq('{{ seq }}')"
-                        >
-                            {{ _('Day') }} {{ seq }}
-                        </a>
-                    {% endfor %}
+            <div data-tabs>
+                <div class="app-tabbar-wrap">
+                    <div class="app-tabbar-sticky">
+                        <div role="tablist" class="app-segment w-full overflow-x-auto">
+                            {% for seq in seqs %}
+                                <button
+                                    type="button"
+                                    role="tab"
+                                    id="btn-seq-{{ seq }}"
+                                    data-tab="seq-{{ seq }}"
+                                    class="app-segment-item shrink-0 whitespace-nowrap px-5"
+                                    aria-selected="{{ 'true' if loop.first else 'false' }}"
+                                    tabindex="{{ 0 if loop.first else -1 }}"
+                                >
+                                    {{ _('Day') }} {{ seq }}
+                                </button>
+                            {% endfor %}
+                        </div>
+                    </div>
                 </div>
-            </div>
 
-            {% for seq in seqs %}
-                {# Get only the items for this specific day using the safe list #}
-                {% set day_items = item_list | selectattr('seq', 'equalto', seq) | list %}
+                {% for seq in seqs %}
+                    {% set day_items = item_list | selectattr('seq', 'equalto', seq) | list %}
 
-                <section id="seq-{{ seq }}" class="{% if not loop.first %}hidden{% endif %}">
-                    {# --- 🥑 DIET PLAN RENDER --- #}
-                    {% if plan.type == 'diet' %}
-                        {% set meal_categories = ['Fasting', 'Breakfast', 'Snack', 'Pre-workout', 'Post-workout', 'Lunch', 'Dinner'] %}
+                    <section id="seq-{{ seq }}" data-tab-panel="seq-{{ seq }}" class="mt-4" {% if not loop.first %}hidden{% endif %}>
+                        {# --- DIET PLAN RENDER --- #}
+                        {% if plan.type == 'diet' %}
+                            {% set meal_categories = ['Fasting', 'Breakfast', 'Snack', 'Pre-workout', 'Post-workout', 'Lunch', 'Dinner'] %}
 
-                        {% for category in meal_categories %}
-                            {% set category_items = day_items | selectattr('meal_name', 'equalto', category) | list %}
-                            {% if category_items %}
-                                <h2 class="mt-6 mb-3 text-xs font-semibold tracking-wide text-base-content/50 uppercase">{{ _(category) }}</h2>
-                                <ul class="list overflow-hidden rounded-box border border-base-300 bg-base-100">
-                                    {% for i in category_items %}
-                                        <li class="list-row items-center gap-3 px-4 py-3">
-                                            <div class="min-w-0">
-                                                <span class="block text-sm font-semibold">{{ i.name }}</span>
-                                                {% if i.notes and i.notes.strip() %}
-                                                    <span class="mt-0.5 block text-xs text-base-content/55">{{ i.notes.strip() }}</span>
+                            {% for category in meal_categories %}
+                                {% set category_items = day_items | selectattr('meal_name', 'equalto', category) | list %}
+                                {% if category_items %}
+                                    <h2 class="app-category">{{ _(category) }}</h2>
+                                    <div class="app-list">
+                                        {% for i in category_items %}
+                                            <div class="app-item">
+                                                <div class="app-item-main">
+                                                    <span class="app-item-name">{{ i.name }}</span>
+                                                    {% if i.notes and i.notes.strip() %}
+                                                        <span class="app-item-notes">{{ i.notes.strip() }}</span>
+                                                    {% endif %}
+                                                </div>
+                                                {% if i.quantity %}
+                                                    <span class="app-badge app-badge-sm app-badge-pine app-item-qty tabular-nums">{{ i.quantity }}</span>
+                                                {% endif %}
+                                            </div>
+                                        {% endfor %}
+                                    </div>
+                                {% endif %}
+                            {% endfor %}
+
+                            {# Catch-all for diet items without a standard meal name #}
+                            {% set other_items = day_items | rejectattr('meal_name', 'in', meal_categories) | list %}
+                            {% if other_items %}
+                                <h2 class="app-category">{{ _('Other') }}</h2>
+                                <div class="app-list">
+                                    {% for i in other_items %}
+                                        <div class="app-item">
+                                            <div class="app-item-main">
+                                                <span class="app-item-name">{{ i.name }}</span>
+                                                {% if i.meal_name %}
+                                                    <span class="app-item-notes">{{ i.meal_name }}</span>
                                                 {% endif %}
                                             </div>
                                             {% if i.quantity %}
-                                                <span class="badge badge-soft badge-primary badge-sm ms-auto shrink-0 tabular-nums">{{ i.quantity }}</span>
-                                            {% endif %}
-                                        </li>
-                                    {% endfor %}
-                                </ul>
-                            {% endif %}
-                        {% endfor %}
-
-                        {# Catch-all for diet items without a standard meal name #}
-                        {% set other_items = day_items | rejectattr('meal_name', 'in', meal_categories) | list %}
-                        {% if other_items %}
-                            <h2 class="mt-6 mb-3 text-xs font-semibold tracking-wide text-base-content/50 uppercase">{{ _('Other') }}</h2>
-                            <ul class="list overflow-hidden rounded-box border border-base-300 bg-base-100">
-                                {% for i in other_items %}
-                                    <li class="list-row items-center gap-3 px-4 py-3">
-                                        <div class="min-w-0">
-                                            <span class="block text-sm font-semibold">{{ i.name }}</span>
-                                            {% if i.meal_name %}
-                                                <span class="mt-0.5 block text-xs text-secondary">{{ i.meal_name }}</span>
+                                                <span class="app-badge app-badge-sm app-badge-sulfur app-item-qty tabular-nums">{{ i.quantity }}</span>
                                             {% endif %}
                                         </div>
-                                        {% if i.quantity %}
-                                            <span class="badge badge-soft badge-sm ms-auto shrink-0 tabular-nums">{{ i.quantity }}</span>
-                                        {% endif %}
-                                    </li>
-                                {% endfor %}
-                            </ul>
-                        {% endif %}
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
 
-                        {# --- 💪🏻 TRAINING PLAN RENDER --- #}
-                    {% elif plan.type == 'training' %}
-                        {% set training_categories = ['Warm-up', 'Corrective', 'Main', 'Cardio', 'Cool-down'] %}
+                            {# --- TRAINING PLAN RENDER --- #}
+                        {% elif plan.type == 'training' %}
+                            {% set training_categories = ['Warm-up', 'Corrective', 'Main', 'Cardio', 'Cool-down'] %}
 
-                        {% for category in training_categories %}
-                            {% set category_items = day_items | selectattr('category', 'equalto', category) | list %}
-                            {% if category_items %}
-                                <h2 class="mt-6 mb-3 text-xs font-semibold tracking-wide text-base-content/50 uppercase">{{ _(category) }}</h2>
-                                <ul class="list overflow-hidden rounded-box border border-base-300 bg-base-100">
-                                    {% for i in category_items %}
-                                        <li class="list-row items-start gap-3 px-4 py-3">
-                                            <div class="min-w-0">
-                                                <span class="block text-sm font-semibold">{{ i.name }}</span>
-                                                <div class="mt-1.5 flex flex-wrap gap-1.5">
+                            {% for category in training_categories %}
+                                {% set category_items = day_items | selectattr('category', 'equalto', category) | list %}
+                                {% if category_items %}
+                                    <h2 class="app-category">{{ _(category) }}</h2>
+                                    <div class="app-list">
+                                        {% for i in category_items %}
+                                            <div class="app-item">
+                                                <div class="app-item-main">
+                                                    <span class="app-item-name">{{ i.name }}</span>
+                                                    <div class="app-item-badges">
+                                                        {% if i.sets and i.reps %}
+                                                            <span class="app-badge app-badge-sm tabular-nums">{{ i.sets }} × {{ i.reps }}</span>
+                                                        {% endif %}
+                                                        {% if i.weight %}
+                                                            <span class="app-badge app-badge-sm app-badge-pine tabular-nums">{{ i.weight }} {{ _('kg') }}</span>
+                                                        {% endif %}
+                                                        {% if i.rest_seconds %}
+                                                            <span class="app-badge app-badge-sm tabular-nums">{{ i.rest_seconds }} {{ _('sec rest') }}</span>
+                                                        {% endif %}
+                                                    </div>
+                                                    {% if i.notes %}
+                                                        <p class="app-item-notes">{{ i.notes }}</p>
+                                                    {% endif %}
+                                                </div>
+                                            </div>
+                                        {% endfor %}
+                                    </div>
+                                {% endif %}
+                            {% endfor %}
+
+                            {# Catch-all for training items #}
+                            {% set other_training_items = day_items | rejectattr('category', 'in', training_categories) | list %}
+                            {% if other_training_items %}
+                                <h2 class="app-category">{{ _('Other exercises') }}</h2>
+                                <div class="app-list">
+                                    {% for i in other_training_items %}
+                                        <div class="app-item">
+                                            <div class="app-item-main">
+                                                <span class="app-item-name">{{ i.name }}</span>
+                                                <div class="app-item-badges">
                                                     {% if i.sets and i.reps %}
-                                                        <span class="badge badge-soft badge-sm tabular-nums">{{ i.sets }} × {{ i.reps }}</span>
+                                                        <span class="app-badge app-badge-sm tabular-nums">{{ i.sets }} × {{ i.reps }}</span>
                                                     {% endif %}
                                                     {% if i.weight %}
-                                                        <span class="badge badge-soft badge-primary badge-sm tabular-nums">{{ i.weight }} {{ _('kg') }}</span>
+                                                        <span class="app-badge app-badge-sm app-badge-pine tabular-nums">{{ i.weight }} {{ _('kg') }}</span>
                                                     {% endif %}
                                                     {% if i.rest_seconds %}
-                                                        <span class="badge badge-soft badge-sm tabular-nums">{{ i.rest_seconds }} {{ _('sec rest') }}</span>
+                                                        <span class="app-badge app-badge-sm tabular-nums">{{ i.rest_seconds }} {{ _('sec') }}</span>
                                                     {% endif %}
                                                 </div>
                                                 {% if i.notes %}
-                                                    <p class="mt-2 rounded-selector bg-base-200/60 px-3 py-2 text-xs text-base-content/70">{{ i.notes }}</p>
+                                                    <p class="app-item-notes">{{ i.notes }}</p>
                                                 {% endif %}
                                             </div>
-                                        </li>
+                                        </div>
                                     {% endfor %}
-                                </ul>
+                                </div>
                             {% endif %}
-                        {% endfor %}
 
-                        {# Catch-all for training items #}
-                        {% set other_training_items = day_items | rejectattr('category', 'in', training_categories) | list %}
-                        {% if other_training_items %}
-                            <h2 class="mt-6 mb-3 text-xs font-semibold tracking-wide text-base-content/50 uppercase">{{ _('Other exercises') }}</h2>
-                            <ul class="list overflow-hidden rounded-box border border-base-300 bg-base-100">
-                                {% for i in other_training_items %}
-                                    <li class="list-row items-start gap-3 px-4 py-3">
-                                        <div class="min-w-0">
-                                            <span class="block text-sm font-semibold">{{ i.name }}</span>
-                                            <div class="mt-1.5 flex flex-wrap gap-1.5">
-                                                {% if i.sets and i.reps %}
-                                                    <span class="badge badge-soft badge-sm tabular-nums">{{ i.sets }} × {{ i.reps }}</span>
-                                                {% endif %}
-                                                {% if i.weight %}
-                                                    <span class="badge badge-soft badge-primary badge-sm tabular-nums">{{ i.weight }} {{ _('kg') }}</span>
-                                                {% endif %}
-                                                {% if i.rest_seconds %}
-                                                    <span class="badge badge-soft badge-sm tabular-nums">{{ i.rest_seconds }} {{ _('sec') }}</span>
-                                                {% endif %}
-                                            </div>
+                            {# --- STEROID PLAN RENDER --- #}
+                        {% elif plan.type == 'steroid' %}
+                            <div class="app-list mt-4">
+                                {% for i in day_items %}
+                                    <div class="app-item">
+                                        <div class="app-item-main">
+                                            <span class="app-item-name">{{ i.name }}</span>
                                             {% if i.notes %}
-                                                <p class="mt-2 rounded-selector bg-base-200/60 px-3 py-2 text-xs text-base-content/70">{{ i.notes }}</p>
+                                                <span class="app-item-notes">{{ i.notes }}</span>
                                             {% endif %}
                                         </div>
-                                    </li>
-                                {% endfor %}
-                            </ul>
-                        {% endif %}
-
-                        {# --- 💊 STEROID PLAN RENDER --- #}
-                    {% elif plan.type == 'steroid' %}
-                        <div class="mt-4 flex flex-col gap-3">
-                            {% for i in day_items %}
-                                <article class="card border border-base-300 bg-base-100">
-                                    <div class="card-body gap-2 p-4">
-                                        <span class="text-base font-semibold">{{ i.name }}</span>
                                         {% if i.quantity %}
-                                            <span class="badge badge-soft badge-primary">{{ i.quantity }}</span>
-                                        {% endif %}
-                                        {% if i.notes %}
-                                            <p class="text-sm text-base-content/60">{{ i.notes }}</p>
+                                            <span class="app-badge app-badge-sm app-badge-pine app-item-qty tabular-nums">{{ i.quantity }}</span>
                                         {% endif %}
                                     </div>
-                                </article>
-                            {% endfor %}
-                        </div>
-                    {% endif %}
-                </section>
-            {% endfor %}
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                    </section>
+                {% endfor %}
+            </div>
         {% else %}
-            <div class="card border border-dashed border-base-300 bg-base-100">
-                <div class="card-body items-center px-6 py-14 text-center">
-                    <h2 class="text-lg font-semibold tracking-tight">{{ _('No items found') }}</h2>
-                    <p class="mt-1 text-sm text-base-content/60">{{ _('No items have been added to this plan yet.') }}</p>
-                </div>
+            <div class="app-empty px-6 py-14">
+                <h2 class="app-empty-title">{{ _('No items found') }}</h2>
+                <p class="app-empty-text">{{ _('No items have been added to this plan yet.') }}</p>
             </div>
         {% endif %}
     </div>
-
-    <script>
-        function showSeq(selectedSeq) {
-            // Collect all available sequences injected by Jinja
-            const sequences = JSON.parse('{{ seqs | tojson | safe }}');
-            sequences.forEach((seq) => {
-                const section = document.getElementById('seq-' + seq);
-                const btn = document.getElementById('btn-seq-' + seq);
-
-                if (section) {
-                    if (seq.toString() === selectedSeq.toString()) {
-                        section.classList.remove('hidden');
-                        btn.classList.add('tab-active');
-                        btn.setAttribute('aria-selected', 'true');
-                    } else {
-                        section.classList.add('hidden');
-                        btn.classList.remove('tab-active');
-                        btn.setAttribute('aria-selected', 'false');
-                    }
-                }
-            });
-        }
-    </script>
 {% endblock %}

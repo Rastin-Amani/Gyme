@@ -2,53 +2,44 @@
 
 {% block body_start %}
     <!-- iOS install overlay — shown once for first-time iOS non-standalone users -->
-    <div
-        id="ios-overlay"
-        class="fixed inset-0 z-[10000] hidden flex-col items-center justify-center bg-neutral p-6"
-    >
-        <div class="w-full max-w-sm rounded-box border border-base-300 bg-base-100 p-6 pb-8">
-            <div class="flex flex-col items-center gap-3 text-center">
-                <img
-                    src="/static/icons/apple-touch-icon-180x180.png"
-                    alt=""
-                    class="size-20 rounded-box border border-base-300"
-                    onerror="this.style.display='none'"
-                />
-                <div>
-                    <p class="text-2xl font-semibold tracking-tight">{{ _('Install the app') }}</p>
-                    <p class="mt-1 text-sm leading-relaxed text-base-content/60">
-                        {{ _('Add the web app to your home screen.') }}
-                    </p>
+    <div id="ios-overlay" class="install-overlay" style="display: none">
+        <div class="install-card">
+            <img
+                src="/static/icons/apple-touch-icon-180x180.png"
+                alt=""
+                class="install-icon"
+                onerror="this.style.display='none'"
+            />
+            <p class="install-title">{{ _('Install the app') }}</p>
+            <p class="install-sub">{{ _('Add the web app to your home screen.') }}</p>
+            <div class="install-steps">
+                <div class="install-step">
+                    <span class="install-step-num">1</span>
+                    <span>
+                        {{ _('Tap the') }}
+                        <strong>{{ _('Share') }}</strong>
+                        <span aria-hidden="true">⎋</span>
+                        {{ _('button in the bottom bar.') }}
+                    </span>
                 </div>
-                <div class="mt-2 w-full space-y-3 rounded-box border border-base-300 bg-base-200 p-4 text-left text-sm">
-                    <div class="flex items-start gap-3">
-                        <span class="grid size-6 shrink-0 place-items-center rounded-full bg-secondary/10 text-xs font-bold text-secondary">1</span>
-                        <span>
-                            {{ _('Tap the') }}
-                            <strong>{{ _('Share') }}</strong>
-                            <span class="inline-block align-middle text-lg leading-none">⎋</span>
-                            {{ _('button in the bottom bar.') }}
-                        </span>
-                    </div>
-                    <div class="flex items-start gap-3">
-                        <span class="grid size-6 shrink-0 place-items-center rounded-full bg-secondary/10 text-xs font-bold text-secondary">2</span>
-                        <span>
-                            {{ _('In the menu that opens, choose') }}
-                            <strong>{{ _('Add to Home Screen') }}</strong>.
-                        </span>
-                    </div>
-                    <div class="flex items-start gap-3">
-                        <span class="grid size-6 shrink-0 place-items-center rounded-full bg-secondary/10 text-xs font-bold text-secondary">3</span>
-                        <span>
-                            {{ _('In the next step, tap') }}
-                            <strong>{{ _('Add') }}</strong>.
-                        </span>
-                    </div>
+                <div class="install-step">
+                    <span class="install-step-num">2</span>
+                    <span>
+                        {{ _('In the menu that opens, choose') }}
+                        <strong>{{ _('Add to Home Screen') }}</strong>.
+                    </span>
                 </div>
-                <button onclick="dismissInstallOverlay()" class="btn btn-primary btn-block mt-1">
-                    {{ _('Got it') }}
-                </button>
+                <div class="install-step">
+                    <span class="install-step-num">3</span>
+                    <span>
+                        {{ _('In the next step, tap') }}
+                        <strong>{{ _('Add') }}</strong>.
+                    </span>
+                </div>
             </div>
+            <button type="button" onclick="dismissInstallOverlay()" class="btn-gyme btn-gyme-primary btn-gyme-block mt-4">
+                {{ _('Got it') }}
+            </button>
         </div>
     </div>
 
@@ -60,18 +51,12 @@
 
             if (isIOS && !isStandalone && !hasSeen) {
                 var overlay = document.getElementById('ios-overlay');
-                if (overlay) {
-                    overlay.classList.remove('hidden');
-                    overlay.classList.add('flex');
-                }
+                if (overlay) overlay.style.display = 'flex';
             }
 
             window.dismissInstallOverlay = function () {
                 var overlay = document.getElementById('ios-overlay');
-                if (overlay) {
-                    overlay.classList.add('hidden');
-                    overlay.classList.remove('flex');
-                }
+                if (overlay) overlay.style.display = 'none';
                 localStorage.setItem('ios-install-overlay-dismissed', '1');
             };
         })();
@@ -80,107 +65,78 @@
 
 {% block content %}
     <div class="fixed end-2 top-2 z-40">
-        {% include "components/locale_switcher.html" %}
+        {% with up = false %}{% include "components/locale_switcher.html" %}{% endwith %}
     </div>
 
-    <main class="flex min-h-dvh flex-col items-center justify-center px-4 py-10">
-        <div class="w-full max-w-sm">
-            <div class="mb-6 flex items-center gap-3">
-                {% if tenant and tenant.logo %}
-                    {% set pb_url = request.state.pb.base_url.rstrip("/") %}
-                    <img
-                        src="{{ pb_url }}/api/files/{{ tenant.collection_id }}/{{ tenant.id }}/{{ tenant.logo }}?thumb=200x200f"
-                        alt="{{ tenant.name }}"
-                        class="size-12 rounded-field border border-base-300 object-cover"
-                    />
-                {% else %}
-                    <span class="grid size-12 place-items-center rounded-field bg-primary text-xl font-bold text-primary-content" aria-hidden="true">
-                        {{ tenant.name[:1] if tenant else "G" }}
-                    </span>
-                {% endif %}
-                <div class="min-w-0">
-                    <p class="truncate text-sm font-semibold tracking-tight">{{ tenant.name if tenant else _("Gyme") }}</p>
-                    <p class="text-xs text-base-content/50">Gyme</p>
-                </div>
-            </div>
-
-            <div class="card border border-base-300 bg-base-100">
-                <div class="card-body gap-5 p-6 sm:p-8">
-                    <h1 class="text-2xl font-semibold tracking-tight">{{ _('Log in') }}</h1>
-
-                    {% if error %}
-                        <div role="alert" class="alert alert-error alert-soft text-sm">
-                            <span>{{ error }}</span>
-                        </div>
-                    {% endif %}
-
-                    <form method="post" action="/login" class="flex flex-col gap-4">
-                        <label class="input w-full">
-                            <span class="label">{{ _('Email') }}</span>
-                            <input
-                                name="identity"
-                                class="w-full validator"
-                                type="email"
-                                autocomplete="username"
-                                required
-                                autofocus
+    <div class="app-auth">
+        <div class="app-auth-shell">
+            <aside class="app-auth-brand">
+                <div class="app-auth-logo">
+                    <span class="app-auth-logo-tile" aria-hidden="true">
+                        {% if tenant and tenant.logo %}
+                            {% set pb_url = request.state.pb.base_url.rstrip("/") %}
+                            <img
+                                src="{{ pb_url }}/api/files/{{ tenant.collection_id }}/{{ tenant.id }}/{{ tenant.logo }}?thumb=200x200f"
+                                alt=""
                             />
-                        </label>
-
-                        <div class="relative w-full">
-                            <label class="input w-full">
-                                <span class="label">{{ _('Password') }}</span>
-                                <input
-                                    name="password"
-                                    class="w-full pe-12 validator"
-                                    type="password"
-                                    autocomplete="current-password"
-                                    required
-                                />
-                            </label>
-
-                            <button
-                                type="button"
-                                class="btn btn-ghost btn-circle btn-sm absolute end-1.5 top-1/2 -translate-y-1/2 text-base-content/40"
-                                onclick="toggleLoginPassword(this)"
-                                tabindex="-1"
-                                aria-label="{{ _('Show password') }}"
-                            >
-                                {{ icon("eye", "eye-open size-4") }}
-                                {{ icon("eye-slash", "eye-closed hidden size-4") }}
-                            </button>
-                        </div>
-
-                        <button type="submit" class="btn btn-primary btn-lg btn-block mt-2 transition-transform active:scale-[0.98]">
-                            {{ _('Log in') }}
-                            {{ icon("arrow-right", "size-5") }}
-                        </button>
-                    </form>
+                        {% else %}
+                            {{ tenant.name[:1] if tenant else "G" }}
+                        {% endif %}
+                    </span>
+                    <span>
+                        <span class="app-auth-brand-name block">{{ tenant.name if tenant else _("Gyme") }}</span>
+                        <span class="app-auth-brand-meta block">Gyme</span>
+                    </span>
                 </div>
+
+                <h2 class="app-auth-headline">{{ _('Welcome back') }}</h2>
+
+                <p class="app-auth-brand-foot">{{ tenant.name if tenant else _("Gym") }} / Gyme</p>
+            </aside>
+
+            <div class="app-auth-panel">
+                <h1 class="app-auth-title">{{ _('Log in') }}</h1>
+
+                {% if error %}
+                    <div role="alert" class="app-alert app-alert-error">
+                        {{ icon("warning", "size-4 shrink-0") }}
+                        <span>{{ error }}</span>
+                    </div>
+                {% endif %}
+
+                {% set password_props = {
+                    "name": "password",
+                    "label": _("Password"),
+                    "placeholder": _("Password"),
+                    "autocomplete": "current-password",
+                    "required": true,
+                    "showLabel": _("Show password"),
+                    "hideLabel": _("Hide password"),
+                } %}
+                <form method="post" action="/login" class="app-form">
+                    <label class="app-field">
+                        <span class="app-label">{{ _('Email') }}</span>
+                        <input
+                            name="identity"
+                            type="email"
+                            autocomplete="username"
+                            class="app-input"
+                            required
+                            autofocus
+                        />
+                    </label>
+
+                    <div data-island="password-field" data-props='{{ password_props | tojson }}'></div>
+
+                    <button type="submit" class="btn-gyme btn-gyme-primary btn-gyme-lg btn-gyme-block mt-2">
+                        <span class="app-spinner" aria-hidden="true"></span>
+                        {{ _('Log in') }}
+                        {{ icon("arrow-right", "size-5") }}
+                    </button>
+                </form>
+
+                <p class="app-auth-foot">{{ tenant.name if tenant else _("Gyme") }} / Gyme</p>
             </div>
-
-            <p class="mt-6 text-center text-xs font-medium text-base-content/40">
-                {{ tenant.name if tenant else _("Gyme") }} / Gyme
-            </p>
         </div>
-    </main>
-
-    <script>
-        function toggleLoginPassword(button) {
-            const container = button.closest('.relative');
-            const input = container.querySelector('input');
-            const eyeOpen = button.querySelector('.eye-open');
-            const eyeClosed = button.querySelector('.eye-closed');
-
-            if (input.type === 'password') {
-                input.type = 'text';
-                eyeOpen.classList.add('hidden');
-                eyeClosed.classList.remove('hidden');
-            } else {
-                input.type = 'password';
-                eyeOpen.classList.remove('hidden');
-                eyeClosed.classList.add('hidden');
-            }
-        }
-    </script>
+    </div>
 {% endblock %}

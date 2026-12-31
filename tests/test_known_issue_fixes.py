@@ -195,7 +195,7 @@ def test_middleware_tenant_none_redirect():
     src = _read("app/middleware.py")
     dispatch_src = src[src.index("async def dispatch") :]
     assert "tenant is None" in dispatch_src
-    assert 'HX-Redirect"] = "/login"' in dispatch_src
+    assert 'return RedirectResponse(url="/login", status_code=303)' in dispatch_src
     # the redirect must apply to non-public paths other than "/"
     assert "not is_public" in dispatch_src
     assert 'path != "/"' in dispatch_src
@@ -348,9 +348,13 @@ def test_plan_pagination_omits_disabled_links():
 
 
 def test_data_theme_matches_the_one_built_theme():
-    # Only one daisyUI theme is compiled; any other data-theme renders unstyled.
-    assert 'data-theme="gyme"' in _read("app/templates/base.html")
-    assert "[data-theme=gyme]" in _read("app/static/app.css")
+    # The app uses the marketing site's Paper & Pine tokens, not daisyUI themes.
+    html = _read("app/templates/base.html")
+    css = _read("app/static/app.css")
+    assert 'name="color-scheme" content="light dark"' in html
+    assert "maximum-scale=1.0" not in html
+    assert "--paper:#fbfbf8" in css
+    assert "--primary:#1a4a3b" in css
 
 
 # --- Browser-only regressions found with a real headless browser ----------
@@ -362,19 +366,18 @@ def test_toast_container_does_not_swallow_clicks():
     assert "pointer-events-none" in container
 
 
-def test_modal_close_is_deferred_so_followup_events_bubble():
-    src = _read("app/static/main.js")
-    clear_modal = src[
-        src.index("function clearModal()") : src.index("document.addEventListener('closeModal'")
-    ]
-    assert "setTimeout(" in clear_modal
+def test_modal_close_uses_native_dialog():
+    src = _read("frontend/src/main.ts")
+    assert 'dialog.addEventListener("close"' in src
+    assert "showModal" in src
+    assert "<dialog" in src  # native modal, not a bolted-on backdrop
 
 
-def test_shell_navigation_pushes_the_url():
-    src = _read("app/static/main.js")
-    nav = src[src.index("window.gymeNav") : src.index("function clearModal()")]
-    assert "pushUrl" not in nav
-    assert "push: 'true'" in nav
+def test_shell_navigation_is_full_page():
+    src = _read("frontend/src/main.ts")
+    assert "gymeNav" not in src
+    assert "htmx" not in src.lower()
+    assert "window.location.assign" in src
 
 
 def test_dashboard_timeframe_has_no_form_sync_without_a_form():
@@ -383,8 +386,11 @@ def test_dashboard_timeframe_has_no_form_sync_without_a_form():
 
 
 def test_filter_panels_survive_result_swaps():
-    assert 'hx-preserve="true"' in _read("app/templates/pages/owner/plan/plans.html")
-    assert 'hx-preserve="true"' in _read("app/templates/pages/owner/trainee/trainees.html")
+    assert 'id="plans-filter-panel"' in _read("app/templates/pages/owner/plan/plans.html")
+    assert 'id="trainees-filter-panel"' in _read("app/templates/pages/owner/trainee/trainees.html")
+    # Native <details> keeps its open state across full-page reloads.
+    assert "hx-preserve=" not in _read("app/templates/pages/owner/plan/plans.html")
+    assert "hx-preserve=" not in _read("app/templates/pages/owner/trainee/trainees.html")
 
 
 def test_csp_allows_pocketbase_images():
@@ -401,42 +407,48 @@ def test_service_worker_ignores_cross_origin_assets():
 def test_progress_log_refresh_targets_its_own_fragment():
     src = _read("app/templates/pages/owner/trainee/trainee_detail.html")
     assert 'id="progress-logs-content"' in src
-    assert 'hx-select="#progress-logs-content"' in src
-    assert 'hx-select="unset"' in src  # nested edit button must not inherit it
+    assert 'data-modal-open="/progress-log/{{ log.id }}/edit"' in src
+    assert "hx-select" not in src
 
 
-def test_duplicate_trainee_error_uses_immediate_toast():
+def test_duplicate_trainee_error_uses_flash_toast():
     src = _read("app/routes/trainee.py")
     fn = src[src.index("def trainee_create") : src.index("def trainee_update")]
-    assert "hx_toast_now(error_msg" in fn
+    assert 'return flash_redirect("/trainees/new", error_msg, "error")' in fn
 
 
 def test_progress_log_edit_refresh_has_a_listener():
-    # The edit handler emits performListRefresh; the trainee detail must listen.
-    assert "performListRefresh" in _read("app/templates/pages/owner/trainee/trainee_detail.html")
-    assert "performListRefresh" in _read("app/routes/progress_logs.py")
+    # The edit modal posts back to the trainee detail page with a flash toast.
+    assert 'data-modal-open="/progress-log/{{ log.id }}/edit"' in _read(
+        "app/templates/pages/owner/trainee/trainee_detail.html"
+    )
+    src = _read("app/routes/progress_logs.py")
+    edit_fn = src[src.index("def save_progress_log_edit") :]
+    assert 'flash_redirect(\n            f"/trainees/{trainee_id}",' in edit_fn
 
 
 # --- UI polish regressions (phone field, dock, icons) ---------------------
 
 
-def test_phone_field_uses_inset_label_and_dial_codes_only():
+def test_phone_field_uses_dial_codes_only():
     src = _read("app/templates/components/phone_field.html")
-    # Same inset-label structure as the date field, so the two align in a grid.
-    assert '<label class="input w-full">' in src
+    assert 'data-island="phone-field"' in src
     # Plain dial codes: emoji flags render as letter pairs/tofu on Windows.
-    assert "x-text=\"'+' + c.dial\"" in src
-    assert "c.flag" not in src
-    # Native arrow is suppressed; the DaisyUI select chevron remains.
-    assert "appearance-none" in src
-    assert 'x-init="$nextTick(() => { $el.value = dialCode; })"' in src
+    assert '"+1"' in src
+    assert '"countryCode": _("Country code")' in src
+    component = _read("frontend/src/lib/components/islands/PhoneField.svelte")
+    assert "flag" not in component
+    assert 'type="hidden"' in component  # one submitted value named by caller
 
 
 def test_dock_active_item_is_primary_filled_not_underlined():
     src = _read("app/templates/layouts/dashboard.html")
-    assert "link.classList.add('menu-active');" in src
-    assert "classList.add('menu-active', 'dock-active')" not in src  # no underline bar
-    assert "'bg-primary', 'text-primary-content', 'rounded-field'" in src
+    assert 'class="app-dock-link"' in src
+    assert 'aria-current="page"' in src
+    assert "menu-active" not in src
+    # Active styling lives in app.css (.app-dock-link[aria-current="page"]).
+    css = _read("frontend/src/app.css")
+    assert '.app-dock-link[aria-current="page"]' in css
 
 
 def test_dashboard_plan_icons_match_the_plan_list():

@@ -1,52 +1,46 @@
-<div class="stats stats-vertical w-full border border-base-300 bg-base-100 sm:stats-horizontal md:col-span-2">
-    <div class="stat">
-        <div class="stat-title">{{ _('Active trainees') }}</div>
-        <div class="stat-value text-3xl tabular-nums" data-count-up="{{ stats.active_trainees }}">{{ stats.active_trainees }}</div>
-        <div class="stat-desc">{{ _('Live count') }}</div>
+<div class="app-stats md:col-span-2">
+    <div class="app-stat is-pine">
+        <div class="app-stat-label">{{ _('Active trainees') }}</div>
+        <div class="app-stat-value" data-count-up="{{ stats.active_trainees }}">{{ stats.active_trainees }}</div>
+        <div class="app-stat-note">{{ _('Live count') }}</div>
     </div>
-    <div class="stat">
-        <div class="stat-title">{{ _('Inactive') }}</div>
-        <div class="stat-value text-3xl tabular-nums" data-count-up="{{ stats.inactive_trainees }}">{{ stats.inactive_trainees }}</div>
-        <div class="stat-desc">{{ _('Trainees') }}</div>
+    <div class="app-stat">
+        <div class="app-stat-label">{{ _('Inactive') }}</div>
+        <div class="app-stat-value" data-count-up="{{ stats.inactive_trainees }}">{{ stats.inactive_trainees }}</div>
+        <div class="app-stat-note">{{ _('Trainees') }}</div>
     </div>
-    <div class="stat">
-        <div class="stat-title">{{ _('Training') }}</div>
-        <div class="stat-value text-3xl tabular-nums" data-count-up="{{ stats.training_plans }}">{{ stats.training_plans }}</div>
-        <div class="stat-desc">{{ _('Plans') }}</div>
+    <div class="app-stat">
+        <div class="app-stat-label">{{ _('Training') }}</div>
+        <div class="app-stat-value" data-count-up="{{ stats.training_plans }}">{{ stats.training_plans }}</div>
+        <div class="app-stat-note">{{ _('Plans') }}</div>
     </div>
-    <div class="stat">
-        <div class="stat-title">{{ _('Diet') }}</div>
-        <div class="stat-value text-3xl tabular-nums" data-count-up="{{ stats.diet_plans }}">{{ stats.diet_plans }}</div>
-        <div class="stat-desc">{{ _('Plans') }}</div>
+    <div class="app-stat">
+        <div class="app-stat-label">{{ _('Diet') }}</div>
+        <div class="app-stat-value" data-count-up="{{ stats.diet_plans }}">{{ stats.diet_plans }}</div>
+        <div class="app-stat-note">{{ _('Plans') }}</div>
     </div>
 </div>
 
-<div class="card border border-base-300 bg-base-100 md:col-span-2">
-    <div class="flex items-center justify-between gap-3 border-b border-base-300 px-5 py-3">
-        <h2 class="text-sm font-semibold">{{ _('Plans') }}</h2>
-        <span class="text-xs font-medium text-base-content/50">{{ _('Registered plans') }}</span>
+<section class="app-card md:col-span-2">
+    <div class="app-card-head">
+        <h2 class="app-card-title">{{ _('Plans') }}</h2>
+        <span class="app-card-sub">{{ _('Registered plans') }}</span>
     </div>
-    <ul class="list">
-        <li class="list-row items-center px-5 py-4">
-            <span class="grid size-9 shrink-0 place-items-center rounded-full bg-base-200 text-base-content/60" aria-hidden="true">
-                {{ icon("dumbbell", "size-5") }}
-            </span>
-            <span class="text-sm font-medium">{{ _('Training') }}</span>
-            <span class="ms-auto text-xl font-semibold tabular-nums" data-count-up="{{ stats.training_plans }}">{{ stats.training_plans }}</span>
-        </li>
-        <li class="list-row items-center px-5 py-4">
-            <span class="grid size-9 shrink-0 place-items-center rounded-full bg-base-200 text-base-content/60" aria-hidden="true">
-                {{ icon("apple", "size-5") }}
-            </span>
-            <span class="text-sm font-medium">{{ _('Diet') }}</span>
-            <span class="ms-auto text-xl font-semibold tabular-nums" data-count-up="{{ stats.diet_plans }}">{{ stats.diet_plans }}</span>
-        </li>
-        <li class="list-row items-center px-5 py-4">
-            <span class="grid size-9 shrink-0 place-items-center rounded-full bg-base-200 text-base-content/60" aria-hidden="true">
-                {{ icon("tag", "size-5") }}
-            </span>
-            <span class="text-sm font-medium">{{ _('Steroid') }}</span>
-            <span class="ms-auto text-xl font-semibold tabular-nums" data-count-up="{{ stats.steroid_plans }}">{{ stats.steroid_plans }}</span>
-        </li>
-    </ul>
-</div>
+    <div class="app-list">
+        <div class="app-row">
+            <span class="app-row-icon" aria-hidden="true">{{ icon("dumbbell", "size-5") }}</span>
+            <span class="app-row-title">{{ _('Training') }}</span>
+            <span class="app-plan-count" data-count-up="{{ stats.training_plans }}">{{ stats.training_plans }}</span>
+        </div>
+        <div class="app-row">
+            <span class="app-row-icon is-sulfur" aria-hidden="true">{{ icon("apple", "size-5") }}</span>
+            <span class="app-row-title">{{ _('Diet') }}</span>
+            <span class="app-plan-count" data-count-up="{{ stats.diet_plans }}">{{ stats.diet_plans }}</span>
+        </div>
+        <div class="app-row">
+            <span class="app-row-icon is-ink" aria-hidden="true">{{ icon("tag", "size-5") }}</span>
+            <span class="app-row-title">{{ _('Steroid') }}</span>
+            <span class="app-plan-count" data-count-up="{{ stats.steroid_plans }}">{{ stats.steroid_plans }}</span>
+        </div>
+    </div>
+</section>

@@ -2,11 +2,10 @@ from fastapi import APIRouter, Request, Form, Query
 from app.services.trainee import create_trainee, list_trainees, get_trainee_by_id, update_trainee
 from app.services.auth import create_user, update_user
 from ..templates import templates
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import RedirectResponse
 from app.services.plan import get_plans_by_trainee
 from app.services.progress_logs import get_progress_logs_by_trainee
-import json
-from app.utils import hx_toast, hx_toast_now, deny_trainee
+from app.utils import delete_response, deny_trainee, flash_redirect
 from app.security import (
     validate_email,
     validate_phone,
@@ -36,6 +35,9 @@ def trainees_list(
     tenant = request.state.tenant.id
     user = request.state.user
 
+    if user.role == "trainee":
+        return RedirectResponse(url="/user/dashboard")
+
     # Coach sees only their assigned trainees
     coach_id = user.id if user.role == "coach" else None
 
@@ -52,9 +54,6 @@ def trainees_list(
         max_birthdate=max_birthdate,
         coach_id=coach_id,
     )
-
-    if user.role == "trainee":
-        return RedirectResponse(url="/user/dashboard")
 
     total = trainees.total_items if hasattr(trainees, "total_items") else 0
     total_pages = max(1, (total + per_page - 1) // per_page)
@@ -238,24 +237,32 @@ def show_trainee_detail(request: Request, id: str):
     user = request.state.user
     if user.role == "trainee":
         return RedirectResponse(url="/user/dashboard")
-    try:
-        trainee_data = get_trainee_by_id(pb, tenant.id, id)
-    except Exception:
-        return RedirectResponse(url="/trainees")
-    # Coach isolation: verify coach owns this trainee via plans
-    if user.role == "coach":
-        from app.services.trainee import list_trainees
+    from app.utils import pmap
 
+    def fetch_trainee():
         try:
-            coach_trainees = list_trainees(pb, tenant.id, coach_id=user.id, per_page=500)
-            ids = {t.id for t in getattr(coach_trainees, "items", [])}
-            if id not in ids:
+            return get_trainee_by_id(pb, tenant.id, id)
+        except Exception:
+            return None
+
+    trainee_data, plans, progress_logs = pmap(
+        lambda fn: fn(),
+        [
+            fetch_trainee,
+            lambda: get_plans_by_trainee(pb, tenant.id, id, expand=False),
+            lambda: get_progress_logs_by_trainee(pb, tenant.id, id),
+        ],
+    )
+    if trainee_data is None:
+        return RedirectResponse(url="/trainees")
+    tenant_name = request.state.tenant
+    # Coach isolation: verify coach owns this trainee via a plan
+    if user.role == "coach":
+        try:
+            if not any(str(getattr(p, "coach", "")) == str(user.id) for p in plans):
                 return RedirectResponse(url="/trainees")
         except Exception:
             pass
-    tenant_name = request.state.tenant
-    plans = get_plans_by_trainee(pb, tenant.id, id)
-    progress_logs = get_progress_logs_by_trainee(pb, tenant.id, id)
 
     from app.pb import PB_URL
 
@@ -294,18 +301,13 @@ def trainee_delete(request: Request, id: str):
         from app.services.trainee import delete_trainee
 
         delete_trainee(pb, tenant_id, id)
-        headers = hx_toast(_("Trainee deleted successfully."), "success")
-        trigger_dict = json.loads(headers.get("HX-Trigger", "{}"))
-        trigger_dict["delayed-redirect"] = {"url": "/trainees"}
-        headers["HX-Trigger"] = json.dumps(trigger_dict)
-        return HTMLResponse(content="", status_code=200, headers=headers)
+        return delete_response("/trainees", _("Trainee deleted successfully."), "success")
     except Exception as e:
         from structlog import get_logger
 
         logger = get_logger(__name__)
         logger.error("trainee.delete_failed", error=str(e), trainee_id=id)
-        headers = hx_toast(_("Error deleting trainee."), "error")
-        return HTMLResponse(content="", status_code=200, headers=headers)
+        return delete_response("/trainees", _("Error deleting trainee."), "error")
 
 
 @router.get("/trainees/{id}/edit")
@@ -374,8 +376,7 @@ def trainee_create(
             if notes:
                 notes = validate_length(notes, "notes", 0, 1000)
         except ValueError as ve:
-            headers = hx_toast_now(str(ve), "error")
-            return HTMLResponse(content="", status_code=400, headers=headers)
+            return flash_redirect("/trainees/new", str(ve), "error")
         # Validate birthdate format if provided
         if birthdate:
             import re
@@ -396,8 +397,7 @@ def trainee_create(
 
         if not user_result.get("ok"):
             error_msg = user_result.get("error", _("Error creating user."))
-            headers = hx_toast_now(error_msg, "error")
-            return HTMLResponse(content="", status_code=400, headers=headers)
+            return flash_redirect("/trainees/new", error_msg, "error")
 
         new_user = user_result["user"]
 
@@ -428,8 +428,9 @@ def trainee_create(
         created_trainee = create_trainee(pb, tenant_id, trainee_data)
         new_trainee_id = created_trainee.id
 
-        # --- STEP 3: Success! Delayed Redirect to Progress Logs ---
-        headers = hx_toast(
+        # --- STEP 3: Success! Redirect to Progress Logs ---
+        return flash_redirect(
+            f"/progress-log/new/{new_trainee_id}",
             _(
                 "Trainee registered. Initial password: %(password)s (copy it now, it is not shown again)"
             )
@@ -438,19 +439,14 @@ def trainee_create(
             duration=15000,
         )
 
-        trigger_dict = json.loads(headers.get("HX-Trigger", "{}"))
-        trigger_dict["delayed-redirect"] = {"url": f"/progress-log/new/{new_trainee_id}"}
-        headers["HX-Trigger"] = json.dumps(trigger_dict)
-
-        return HTMLResponse(content="", status_code=200, headers=headers)
-
     except Exception as e:
         from structlog import get_logger
 
         logger = get_logger(__name__)
         logger.error("trainee.create_failed", error=str(e), tenant=tenant_id)
-        headers = hx_toast(_("Server error: check the entered information."), "error")
-        return HTMLResponse(content="", status_code=200, headers=headers)
+        return flash_redirect(
+            "/trainees/new", _("Server error: check the entered information."), "error"
+        )
 
 
 @router.post("/trainees/{id}")
@@ -488,8 +484,7 @@ def trainee_update(
             first_name = validate_length(first_name, "first_name", 1, 50)
             last_name = validate_length(last_name, "last_name", 1, 50)
         except ValueError as ve:
-            headers = hx_toast_now(str(ve), "error")
-            return HTMLResponse(content="", status_code=400, headers=headers)
+            return flash_redirect(f"/trainees/{id}/edit", str(ve), "error")
         if birthdate:
             import re
 
@@ -503,14 +498,12 @@ def trainee_update(
             # Coach isolation check
             user = request.state.user
             if getattr(user, "role", None) == "coach":
-                coach_trainees = list_trainees(pb, tenant_id, coach_id=user.id, per_page=500)
-                ids = {t.id for t in getattr(coach_trainees, "items", [])}
-                if id not in ids:
-                    headers = hx_toast_now(_("Access denied"), "error")
-                    return HTMLResponse(content="", status_code=403, headers=headers)
+                from app.services.trainee import coach_has_trainee
+
+                if not coach_has_trainee(pb, tenant_id, user.id, id):
+                    return flash_redirect("/trainees", _("Access denied"), "error")
         except Exception:
-            headers = hx_toast_now(_("Trainee not found."), "error")
-            return HTMLResponse(content="", status_code=404, headers=headers)
+            return flash_redirect("/trainees", _("Trainee not found."), "error")
 
         # --- STEP 2: Update Auth User ---
         user_data = {
@@ -540,19 +533,14 @@ def trainee_update(
         }
         update_trainee(pb, id, trainee_data)
 
-        # --- STEP 4: Success! Delayed Redirect to Trainee Details ---
-        headers = hx_toast(_("Trainee information updated successfully."), "success")
-
-        trigger_dict = json.loads(headers.get("HX-Trigger", "{}"))
-        trigger_dict["delayed-redirect"] = {"url": f"/trainees/{id}"}
-        headers["HX-Trigger"] = json.dumps(trigger_dict)
-
-        return HTMLResponse(content="", status_code=200, headers=headers)
+        # --- STEP 4: Success! Redirect to Trainee Details ---
+        return flash_redirect(
+            f"/trainees/{id}", _("Trainee information updated successfully."), "success"
+        )
 
     except Exception as e:
         from structlog import get_logger
 
         logger = get_logger(__name__)
         logger.error("trainee.update_failed", error=str(e), trainee_id=id)
-        headers = hx_toast(_("Error updating information."), "error")
-        return HTMLResponse(content="", status_code=200, headers=headers)
+        return flash_redirect(f"/trainees/{id}/edit", _("Error updating information."), "error")

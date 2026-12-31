@@ -1,23 +1,27 @@
-<dialog id="delete-confirmation-modal" class="modal modal-bottom sm:modal-middle modal-open" hx-boost="false">
-    <div class="modal-box rounded-t-box border border-base-300 bg-base-100 sm:rounded-box">
-        <h3 class="text-xl font-semibold tracking-tight">{{ title }}</h3>
-        <p class="mt-2 text-sm text-base-content/60">{{ _('Are you sure? This action cannot be undone.') }}</p>
-        <div class="modal-action flex justify-end gap-2">
-            <button type="button" class="btn btn-ghost" onclick="this.closest('dialog').remove()">
-                {{ _('Cancel') }}
-            </button>
-            <form
-                id="delete-form"
-                hx-delete="{{ delete_url }}"
-                hx-swap="none"
-                hx-boost="false"
-                hx-on::after-request="this.closest('dialog').remove()"
-            >
-                <button type="submit" class="btn btn-error" hx-disabled-elt="this">
-                    {{ _('Delete') }}
+<dialog id="delete-confirmation-modal" class="app-modal" aria-modal="true">
+    <div class="modal-surface">
+        <button type="button" class="modal-close" data-modal-close aria-label="{{ _('Close') }}">
+            <span aria-hidden="true">&times;</span>
+        </button>
+        <div class="modal-head">
+            <h2 class="modal-title">{{ title }}</h2>
+        </div>
+        <div class="modal-body">
+            <div class="app-delete-warning">
+                {{ icon("warning", "size-5 shrink-0") }}
+                <p>{{ _('Are you sure? This action cannot be undone.') }}</p>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn-gyme btn-gyme-ghost" data-modal-close>
+                    {{ _('Cancel') }}
                 </button>
-            </form>
+                <form id="delete-form" data-delete-url="{{ delete_url }}" class="contents">
+                    <button type="submit" class="btn-gyme btn-gyme-danger">
+                        <span class="app-spinner" aria-hidden="true"></span>
+                        {{ _('Delete') }}
+                    </button>
+                </form>
+            </div>
         </div>
     </div>
-    <div class="modal-backdrop bg-base-content/30 backdrop-blur-sm cursor-pointer" onclick="this.closest('dialog').remove()"></div>
 </dialog>

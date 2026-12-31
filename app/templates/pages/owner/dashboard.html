@@ -4,26 +4,25 @@
 {% block dashboard_content %}
     <div class="pb-4" data-page-title="{{ title }}">
         {% call page_header(title) %}
-            <select
-                name="timeframe"
-                class="select w-full sm:w-56"
-                aria-label="{{ _('Time period') }}"
-                hx-get="/dashboard"
-                hx-target="#dashboard-content"
-                hx-swap="outerHTML"
-                hx-sync="this:replace"
-                hx-indicator="#dashboard-content"
-            >
-                <option value="all" {% if timeframe == 'all' %}selected{% endif %}>
-                    {{ _('All time') }}
-                </option>
-                <option value="month" {% if timeframe == 'month' %}selected{% endif %}>
-                    {{ _('This month') }}
-                </option>
-                <option value="week" {% if timeframe == 'week' %}selected{% endif %}>
-                    {{ _('This week') }}
-                </option>
-            </select>
+            <form method="get" action="/dashboard" class="w-full sm:w-auto">
+                <select
+                    name="timeframe"
+                    class="app-select w-full sm:w-56"
+                    aria-label="{{ _('Time period') }}"
+                    onchange="this.form.submit()"
+                >
+                    <option value="all" {% if timeframe == 'all' %}selected{% endif %}>
+                        {{ _('All time') }}
+                    </option>
+                    <option value="month" {% if timeframe == 'month' %}selected{% endif %}>
+                        {{ _('This month') }}
+                    </option>
+                    <option value="week" {% if timeframe == 'week' %}selected{% endif %}>
+                        {{ _('This week') }}
+                    </option>
+                </select>
+                <noscript><button type="submit" class="btn-gyme btn-gyme-outline btn-gyme-sm mt-2">{{ _('Search') }}</button></noscript>
+            </form>
         {% endcall %}
 
         {% include "components/dashboard_content.html" %}

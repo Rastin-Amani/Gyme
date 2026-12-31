@@ -2,9 +2,8 @@ from fastapi import APIRouter, Request, Form, Query
 from app.services.coach import list_coaches, get_coach_by_id, delete_coach
 from app.services.auth import create_user, update_user
 from ..templates import templates
-from fastapi.responses import HTMLResponse, RedirectResponse
-import json
-from app.utils import hx_toast, hx_toast_now
+from fastapi.responses import RedirectResponse
+from app.utils import delete_response, flash_redirect
 from app.security import validate_email, validate_phone, validate_length
 from app.i18n import _
 
@@ -133,24 +132,18 @@ def coach_delete(request: Request, id: str):
     # Only owner can delete coaches
     user = request.state.user
     if getattr(user, "role", None) in ("trainee", "coach"):
-        headers = hx_toast_now(_("Access denied"), "error")
-        return HTMLResponse(content="", status_code=403, headers=headers)
+        return delete_response("/coaches", _("Access denied"), "error")
     try:
         pb = request.state.pb
         tenant_id = request.state.tenant.id
         delete_coach(pb, tenant_id, id)
-        headers = hx_toast(_("Coach deleted successfully."), "success")
-        trigger_dict = json.loads(headers.get("HX-Trigger-After-Swap", "{}"))
-        trigger_dict["delayed-redirect"] = {"url": "/coaches"}
-        headers["HX-Trigger-After-Swap"] = json.dumps(trigger_dict)
-        return HTMLResponse(content="", status_code=200, headers=headers)
+        return delete_response("/coaches", _("Coach deleted successfully."), "success")
     except Exception as e:
         from structlog import get_logger
 
         logger = get_logger(__name__)
         logger.error("coach.delete_failed", error=str(e), coach_id=id)
-        headers = hx_toast(_("Error deleting coach."), "error")
-        return HTMLResponse(content="", status_code=200, headers=headers)
+        return delete_response("/coaches", _("Error deleting coach."), "error")
 
 
 # ──────────────────────────────────────────────
@@ -166,8 +159,8 @@ def coach_create(
 ):
     user = request.state.user
     if getattr(user, "role", None) in ("trainee", "coach"):
-        headers = hx_toast_now(_("Access denied"), "error")
-        return HTMLResponse(content="", status_code=403, headers=headers)
+        return flash_redirect("/dashboard", _("Access denied"), "error")
+    tenant_id = request.state.tenant.id
     try:
         # Validate inputs
         try:
@@ -177,10 +170,8 @@ def coach_create(
             first_name = validate_length(first_name, "first_name", 1, 50)
             last_name = validate_length(last_name, "last_name", 1, 50)
         except ValueError as ve:
-            headers = hx_toast_now(str(ve), "error")
-            return HTMLResponse(content="", status_code=400, headers=headers)
+            return flash_redirect("/coaches/new", str(ve), "error")
         pb = request.state.pb
-        tenant_id = request.state.tenant.id
 
         user_result = create_user(
             pb=pb,
@@ -194,10 +185,10 @@ def coach_create(
 
         if not user_result.get("ok"):
             error_msg = user_result.get("error", _("Error creating user."))
-            headers = hx_toast(error_msg, "error")
-            return HTMLResponse(content="", status_code=200, headers=headers)
+            return flash_redirect("/coaches/new", error_msg, "error")
 
-        headers = hx_toast(
+        return flash_redirect(
+            "/coaches",
             _(
                 "Coach registered. Initial password: %(password)s (copy it now, it is not shown again)"
             )
@@ -205,19 +196,15 @@ def coach_create(
             "success",
             duration=15000,
         )
-        trigger_dict = json.loads(headers.get("HX-Trigger-After-Swap", "{}"))
-        trigger_dict["delayed-redirect"] = {"url": "/coaches"}
-        headers["HX-Trigger-After-Swap"] = json.dumps(trigger_dict)
-
-        return HTMLResponse(content="", status_code=200, headers=headers)
 
     except Exception as e:
         from structlog import get_logger
 
         logger = get_logger(__name__)
         logger.error("coach.create_failed", error=str(e), tenant=tenant_id)
-        headers = hx_toast(_("Server error: check the entered information."), "error")
-        return HTMLResponse(content="", status_code=200, headers=headers)
+        return flash_redirect(
+            "/coaches/new", _("Server error: check the entered information."), "error"
+        )
 
 
 @router.post("/coaches/{id}")
@@ -231,8 +218,7 @@ def coach_update(
 ):
     user = request.state.user
     if getattr(user, "role", None) in ("trainee", "coach"):
-        headers = hx_toast_now(_("Access denied"), "error")
-        return HTMLResponse(content="", status_code=403, headers=headers)
+        return flash_redirect("/dashboard", _("Access denied"), "error")
     try:
         try:
             email = validate_email(email)
@@ -241,8 +227,7 @@ def coach_update(
             first_name = validate_length(first_name, "first_name", 1, 50)
             last_name = validate_length(last_name, "last_name", 1, 50)
         except ValueError as ve:
-            headers = hx_toast_now(str(ve), "error")
-            return HTMLResponse(content="", status_code=400, headers=headers)
+            return flash_redirect(f"/coaches/{id}/edit", str(ve), "error")
         pb = request.state.pb
         tenant_id = request.state.tenant.id
 
@@ -260,17 +245,13 @@ def coach_update(
             },
         )
 
-        headers = hx_toast(_("Coach information updated successfully."), "success")
-        trigger_dict = json.loads(headers.get("HX-Trigger-After-Swap", "{}"))
-        trigger_dict["delayed-redirect"] = {"url": f"/coaches/{id}"}
-        headers["HX-Trigger-After-Swap"] = json.dumps(trigger_dict)
-
-        return HTMLResponse(content="", status_code=200, headers=headers)
+        return flash_redirect(
+            f"/coaches/{id}", _("Coach information updated successfully."), "success"
+        )
 
     except Exception as e:
         from structlog import get_logger
 
         logger = get_logger(__name__)
         logger.error("coach.update_failed", error=str(e), coach_id=id)
-        headers = hx_toast(_("Error updating information."), "error")
-        return HTMLResponse(content="", status_code=200, headers=headers)
+        return flash_redirect(f"/coaches/{id}/edit", _("Error updating information."), "error")

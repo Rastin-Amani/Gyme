@@ -2,21 +2,24 @@
 <html
     lang="{{ locale.code }}"
     dir="{{ locale.direction }}"
-    {# One DaisyUI theme is built (app/static/main.css); tenant colours come from
-       the :root brand_theme overrides below, not from data-theme. #}
-    data-theme="gyme"
+    data-modal-error="{{ _('Something went wrong. Please try again.') }}"
 >
     <head>
         <meta charset="UTF-8" />
-        <meta
-            name="viewport"
-            content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
-        />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+        <meta name="color-scheme" content="light dark" />
+        <meta name="theme-color" content="#fbfbf8" media="(prefers-color-scheme: light)" />
+        <meta name="theme-color" content="#121815" media="(prefers-color-scheme: dark)" />
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
 
         <link rel="manifest" href="/manifest.json" />
+        <link rel="preload" href="{{ url_for('static', path='/assets/bricolage-latin.woff2') }}" as="font" type="font/woff2" crossorigin />
+        <link rel="preload" href="{{ url_for('static', path='/assets/schibsted-grotesk-latin.woff2') }}" as="font" type="font/woff2" crossorigin />
+        {% if locale.code == 'hy' %}
+        <link rel="preload" href="{{ url_for('static', path='/assets/noto-armenian.woff2') }}" as="font" type="font/woff2" crossorigin />
+        {% endif %}
         {# Direct icon URL: a <link rel=icon> to /favicon.ico cost a redirect
            hop on every load. Inline fallback avoids the request entirely. #}
         {% if tenant and tenant.logo %}
@@ -43,7 +46,6 @@
                 {% endfor %}
             }
             </style>
-
         {% endif %}
 
         <script>
@@ -51,11 +53,15 @@
                 var BANNER_ID = 'offline-banner';
                 var BANNER_TEXT = {{ _('⚠️ You are offline — showing saved data') | tojson }};
                 function createBanner() {
+                    if (!document.body || document.getElementById(BANNER_ID)) return;
                     var el = document.createElement('div');
                     el.id = BANNER_ID;
                     el.setAttribute('role', 'status');
-                    el.className = 'alert alert-warning alert-soft border-b border-base-300 rounded-none rounded-b-box fixed top-0 left-1/2 z-[99999] w-full max-w-lg -translate-x-1/2 justify-center text-sm font-semibold';
-                    el.textContent = BANNER_TEXT;
+                    el.className = 'offline-banner';
+                    var inner = document.createElement('span');
+                    inner.className = 'offline-banner-inner';
+                    inner.textContent = BANNER_TEXT;
+                    el.appendChild(inner);
                     el.style.display = navigator.onLine ? 'none' : '';
                     document.body.prepend(el);
                 }
@@ -68,162 +74,97 @@
                     }
                 }
                 window.addEventListener('offline', createBanner);
-                window.addEventListener('online', function() {
-                    var el = document.getElementById(BANNER_ID);
-                    if (el) el.style.display = 'none';
-                });
+                window.addEventListener('online', updateBanner);
                 document.addEventListener('DOMContentLoaded', function() {
                     if (!navigator.onLine) createBanner();
                 });
-                // MutationObserver — recreates banner immediately after HTMX body swap, no polling gap
-                var observer = new MutationObserver(function() {
-                    if (!navigator.onLine && !document.getElementById(BANNER_ID)) {
-                        createBanner();
-                    }
-                });
-                if (document.body) {
-                    observer.observe(document.body, { childList: true, subtree: false });
-                } else {
-                    document.addEventListener('DOMContentLoaded', function() {
-                        observer.observe(document.body, { childList: true, subtree: false });
-                    });
-                }
             })();
         </script>
     </head>
 
-    <body
-        class="min-h-dvh bg-base-200 font-sans text-base-content antialiased selection:bg-primary selection:text-primary-content"
-        hx-boost="false"
-        x-data
-    >
+    <body class="app-body">
         {% block body_start %}{% endblock %}
 
-        <div
-            id="top-progress-bar"
-            class="pointer-events-none fixed start-0 top-0 z-[9999] h-0.5 w-0 bg-primary opacity-0 transition-all duration-300 ease-out"
-        ></div>
+        {% if managed_cloud and tenant and tenant.status == 'past_due' %}
+            <div role="alert" class="app-banner">
+                <span>{{ _("A subscription payment failed. The gym works during the grace period.") }}</span>
+                <a class="btn-gyme btn-gyme-outline btn-gyme-sm" href="{{ cloud_billing_url }}" rel="noopener">{{ _("Manage billing") }}</a>
+            </div>
+        {% endif %}
+
+        <div id="scroll-progress" class="app-scroll-progress" aria-hidden="true"></div>
 
         {% block content %}{% endblock %}
 
         <div id="modal-container"></div>
         <div
             id="toast-container"
-            class="toast toast-center sm:toast-end top-4 z-[60] w-full max-w-sm px-4 pointer-events-none sm:px-0"
+            class="pointer-events-none"
             role="status"
             aria-live="polite"
             aria-atomic="true"
-        ></div>
+        >
+            <div
+                data-island="toast-host"
+                data-props='{{ {
+                    "flash": request.state.flash if request and request.state.flash is defined else none,
+                    "dismissLabel": _("Close"),
+                    "reloadLabel": _("Update"),
+                } | tojson }}'
+            ></div>
+        </div>
 
         {% block body_end %}{% endblock %}
 
         <script type="module" src="{{ url_for('static', path='/app.js') }}?v={{ asset_version }}"></script>
 
         <script>
-            function getProgressBar() {
-                return document.getElementById('top-progress-bar');
-            }
-
-            function startProgress() {
-                const bar = getProgressBar();
-                if (!bar) return;
-
-                bar.style.transition = 'width 0.3s ease-out, opacity 0.1s ease-in';
-                bar.style.opacity = '1';
-                bar.style.width = '30%';
-
-                setTimeout(() => {
-                    if (bar.style.opacity === '1') bar.style.width = '70%';
-                }, 400);
-            }
-
-            function stopProgress() {
-                const bar = getProgressBar();
-                if (!bar) return;
-
-                bar.style.transition = 'width 0.2s ease-out, opacity 0.3s ease-out';
-                bar.style.width = '100%';
-
-                setTimeout(() => {
-                    bar.style.opacity = '0';
-                    setTimeout(() => {
-                        bar.style.transition = 'none';
-                        bar.style.width = '0%';
-                    }, 300);
-                }, 300);
-            }
-
-            document.addEventListener('htmx:beforeRequest', startProgress);
-            document.addEventListener('htmx:afterSettle', stopProgress);
-            window.addEventListener('beforeunload', startProgress);
-            document.addEventListener('DOMContentLoaded', stopProgress);
-        </script>
-
-        <script>
             if (!window.toastListenerAttached) {
-                // 1. Toast Listener — DaisyUI alert tones, message inserted as text only.
+                // Fallback toast renderer used only if the Svelte island has not mounted.
                 document.addEventListener('show-toast', function (evt) {
+                    if (window.__gymeToastHost) return;
                     const message = evt.detail.message;
                     const type = evt.detail.type || 'info';
-
                     const toastContainer = document.getElementById('toast-container');
                     if (!toastContainer) return;
 
+                    const icons = {
+                        info: {{ icon("info", "size-4") | tojson }},
+                        success: {{ icon("success", "size-4") | tojson }},
+                        error: {{ icon("error", "size-4") | tojson }},
+                        warning: {{ icon("warning", "size-4") | tojson }},
+                    };
+
                     const toast = document.createElement('div');
-
-                    let colorClass = 'alert-info';
-                    let icon = '';
-
-                    if (type === 'info') {
-                        colorClass = 'alert-info';
-                        icon = `{{ icon("info", "size-5 shrink-0") }}`;
-                    } else if (type === 'success') {
-                        colorClass = 'alert-success';
-                        icon = `{{ icon("success", "size-5 shrink-0") }}`;
-                    } else if (type === 'error') {
-                        colorClass = 'alert-error';
-                        icon = `{{ icon("error", "size-5 shrink-0") }}`;
-                    } else if (type === 'warning') {
-                        colorClass = 'alert-warning';
-                        icon = `{{ icon("warning", "size-5 shrink-0") }}`;
-                    }
-
-                    toast.className = `alert ${colorClass} alert-soft pointer-events-auto flex items-center justify-between rounded-box border border-base-300 text-sm transition-all duration-300 ease-out opacity-0 translate-y-2`;
+                    toast.className = 'toast-item pointer-events-auto';
+                    toast.dataset.type = ['success', 'error', 'warning'].includes(type) ? type : 'info';
                     toast.setAttribute('role', 'status');
 
-                    // Use safe DOM construction to prevent XSS via message
                     const wrapper = document.createElement('div');
-                    wrapper.className = 'flex items-center gap-3';
+                    wrapper.className = 'flex min-w-0 flex-1 items-start gap-2';
                     const iconSpan = document.createElement('span');
-                    iconSpan.className = 'shrink-0';
-                    iconSpan.innerHTML = icon; // icon is trusted static SVG
+                    iconSpan.className = 'toast-icon';
+                    iconSpan.innerHTML = icons[toast.dataset.type]; // trusted static SVG
                     wrapper.appendChild(iconSpan);
                     const msgSpan = document.createElement('span');
-                    msgSpan.className = 'font-semibold';
-                    msgSpan.textContent = String(message).slice(0, 500); // textContent auto-escapes, length limit
+                    msgSpan.className = 'flex-1';
+                    msgSpan.textContent = String(message).slice(0, 500);
                     wrapper.appendChild(msgSpan);
                     toast.appendChild(wrapper);
 
-                    toastContainer.appendChild(toast);
-
-                    // A new service worker needs an explicit reload; make that toast clickable.
                     if (evt.detail.action === 'reload') {
-                        toast.classList.add('cursor-pointer', 'pointer-events-auto');
-                        toast.addEventListener('click', () => window.location.reload());
+                        toast.classList.add('is-clickable');
+                        toast.addEventListener('click', function () { window.location.reload(); });
                     }
+                    const stack = toastContainer.querySelector('[data-island="toast-host"]');
+                    (stack || toastContainer).appendChild(toast);
 
-                    setTimeout(() => {
-                        toast.classList.remove('translate-y-2', 'opacity-0');
-                    }, 50);
-
-                    setTimeout(() => {
-                        toast.classList.add('opacity-0');
-                        setTimeout(() => toast.remove(), 300);
-                    }, Number(evt.detail.duration) || 4000);
+                    setTimeout(function () {
+                        toast.remove();
+                    }, Number(evt.detail.duration) || 4800);
                 });
 
-                // 🟢 2. Delayed Redirect Listener — partial app navigation when possible,
-                // so the shell (header/dock/modal/toast/Alpine) stays mounted.
+                // Safe delayed navigation helper for internal relative paths only.
                 document.addEventListener('delayed-redirect', function (evt) {
                     let targetUrl = evt.detail.url || '/dashboard';
                     // Allow only internal relative paths: must start with / and not //, no :// , no backslash
@@ -231,11 +172,7 @@
                         targetUrl = '/dashboard';
                     }
                     setTimeout(() => {
-                        if (window.gymeNav && document.getElementById('page-content')) {
-                            window.gymeNav(targetUrl);
-                        } else {
-                            window.location.href = targetUrl;
-                        }
+                        window.location.assign(targetUrl);
                     }, 500); // Gives the toast 0.5 seconds to shine before moving
                 });
 
@@ -250,7 +187,6 @@
                     try {
                         const reg = await navigator.serviceWorker.register('/sw.js?v={{ asset_version }}', { scope: '/' });
                         console.log('SW registered:', reg.scope);
-
                         reg.addEventListener('updatefound', () => {
                             const newSW = reg.installing;
                             newSW.addEventListener('statechange', () => {
@@ -271,7 +207,8 @@
                 });
             }
         </script>
-<script>
+
+        <script>
             function generateIOSSplashScreen(logoUrl, bgColor, tenantName, textColor, version) {
                 // (Splash screen logic remains identical)
                 const canvas = document.createElement('canvas');

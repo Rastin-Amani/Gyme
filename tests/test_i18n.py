@@ -95,9 +95,10 @@ def test_ui_has_no_persian(client):
     assert 'dir="rtl"' not in r.text
 
 
-def test_locale_switcher_full_reload_attr(client):
+def test_locale_switcher_is_plain_links(client):
     r = client.get("/login")
-    assert 'hx-boost="false"' in r.text
+    # One shared language icon; no HTMX boost — a link swaps the catalog fully.
+    assert "hx-boost" not in r.text
     assert "/locale/" in r.text
 
 

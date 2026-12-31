@@ -4,92 +4,75 @@
 {% block dashboard_content %}
 <div data-page-title="{{ title }}">
     {{ page_header(title) }}
-<form
-    hx-post="{{ '/coaches/' + coach.id if coach else '/coaches/new' }}"
-    hx-swap="none"
->
-    <div class="card border border-base-300 bg-base-100">
-        <div class="card-body gap-4 p-5">
-            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <label class="input w-full">
-                    <span class="label">{{ _('First name') }}</span>
+    <form
+        method="post"
+        action="{{ '/coaches/' ~ coach.id if coach else '/coaches/new' }}"
+        class="app-form"
+    >
+        <div class="app-card">
+            <div class="app-card-body">
+                <div class="app-form-grid app-form-grid-2">
+                    <label class="app-field">
+                        <span class="app-label">{{ _('First name') }}</span>
+                        <input
+                            type="text"
+                            name="first_name"
+                            required
+                            class="app-input"
+                            placeholder="{{ _('First name') }}"
+                            value="{{ coach.first_name if coach else '' }}"
+                            autocomplete="given-name"
+                        />
+                    </label>
+                    <label class="app-field">
+                        <span class="app-label">{{ _('Last name') }}</span>
+                        <input
+                            type="text"
+                            name="last_name"
+                            required
+                            class="app-input"
+                            placeholder="{{ _('Last name') }}"
+                            value="{{ coach.last_name if coach else '' }}"
+                            autocomplete="family-name"
+                        />
+                    </label>
+                </div>
+
+                <label class="app-field">
+                    <span class="app-label">{{ _('Email') }}</span>
                     <input
-                        type="text"
-                        name="first_name"
+                        type="email"
+                        name="email"
+                        class="app-input"
+                        value="{{ coach.email if coach else '' }}"
+                        {{ 'readonly' if coach else '' }}
+                        placeholder="e.g. test@gyme.cloud"
+                        autocomplete="email"
                         required
-                        class="w-full validator"
-                        placeholder="{{ _('First name') }}"
-                        value="{{ coach.first_name if coach else '' }}"
-                        autocomplete="given-name"
                     />
                 </label>
-                <label class="input w-full">
-                    <span class="label">{{ _('Last name') }}</span>
-                    <input
-                        type="text"
-                        name="last_name"
-                        required
-                        class="w-full validator"
-                        placeholder="{{ _('Last name') }}"
-                        value="{{ coach.last_name if coach else '' }}"
-                        autocomplete="family-name"
-                    />
-                </label>
+
+                {% set phone_value = (coach.phone or '') if coach else '' %}
+                {% include 'components/phone_field.html' %}
             </div>
-
-            <label class="input w-full">
-                <span class="label">{{ _('Email') }}</span>
-                <input
-                    type="email"
-                    name="email"
-                    class="w-full validator"
-                    value="{{ coach.email if coach else '' }}"
-                    {{ 'readonly' if coach else '' }}
-                    placeholder="e.g. test@gyme.cloud"
-                    autocomplete="email"
-                    required
-                />
-            </label>
-
-            {% if coach %}
-                {% set phone_value = coach.phone %}
-            {% endif %}
-            {% include 'components/phone_field.html' %}
         </div>
-    </div>
 
-    <div class="mt-6 flex flex-col gap-2">
-        {% if coach %}
-            <button
-                type="button"
-                class="btn btn-ghost btn-error btn-block sm:hidden"
-                hx-get="/coaches/{{ coach.id }}/confirm-delete"
-                hx-target="#modal-container"
-                hx-swap="innerHTML"
-                hx-boost="false"
-            >
-                {{ _('Delete coach') }}
-            </button>
-        {% endif %}
-        <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <div class="app-form-actions">
             {% if coach %}
                 <button
                     type="button"
-                    class="btn btn-ghost btn-error sm:me-auto hidden sm:inline-flex"
-                    hx-get="/coaches/{{ coach.id }}/confirm-delete"
-                    hx-target="#modal-container"
-                    hx-swap="innerHTML"
-                    hx-boost="false"
+                    class="btn-gyme btn-gyme-danger app-action-start"
+                    data-modal-open="/coaches/{{ coach.id }}/confirm-delete"
                 >
                     {{ _('Delete coach') }}
                 </button>
             {% endif %}
-            <a href="/coaches" class="btn btn-ghost" hx-boost="false">{{ _('Cancel') }}</a>
-            <button type="submit" class="btn btn-primary transition-transform active:scale-[0.98]" hx-disabled-elt="this">
+            <a href="/coaches" class="btn-gyme btn-gyme-ghost">{{ _('Cancel') }}</a>
+            <button type="submit" class="btn-gyme btn-gyme-primary">
+                <span class="app-spinner" aria-hidden="true"></span>
                 {{ _('Save changes') if coach else _('Add coach') }}
             </button>
         </div>
-    </div>
-</form>
+    </form>
 </div>
 {% endblock %}

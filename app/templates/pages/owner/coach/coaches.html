@@ -13,39 +13,43 @@
 
     <div id="coaches-table-container">
         {% if coaches and coaches|length > 0 %}
-            <ul class="list overflow-hidden rounded-box border border-base-300 bg-base-100">
+            <div class="app-list">
                 {% for coach in coaches %}
-                    <li class="list-row items-center gap-3 px-4 py-3 transition-colors hover:bg-base-200/60">
-                        <div class="avatar avatar-placeholder shrink-0">
-                            <div class="w-10 rounded-full bg-base-200 text-sm font-semibold text-base-content/70">
-                                <span>{{ coach.first_name[0] if coach.first_name else '?' }}</span>
-                            </div>
-                        </div>
-                        <div class="min-w-0">
-                            <span class="block truncate text-sm font-semibold">{{ coach.first_name ~ ' ' ~ (coach.last_name or '') }}</span>
-                            <span class="block truncate text-xs text-base-content/55">{{ coach.email or '' }}</span>
-                        </div>
-                        <a href="/coaches/{{ coach.id }}" class="btn btn-ghost btn-square btn-sm ms-auto" aria-label="{{ _('View coach') }}">
-                            {{ icon("chevron-right", "size-4 text-base-content/40") }}
-                        </a>
-                    </li>
+                    <a href="/coaches/{{ coach.id }}" class="app-row app-row-link">
+                        <span class="app-avatar" aria-hidden="true">{{ coach.first_name[0] if coach.first_name else '?' }}</span>
+                        <span class="app-row-main">
+                            <span class="app-row-title">{{ coach.first_name ~ ' ' ~ (coach.last_name or '') }}</span>
+                            <span class="app-row-sub">{{ coach.email or '' }}</span>
+                        </span>
+                        <span class="app-row-arrow" aria-hidden="true">
+                            {{ icon("chevron-right", "size-4") }}
+                        </span>
+                    </a>
                 {% endfor %}
-            </ul>
+            </div>
         {% else %}
-            <div class="card border border-dashed border-base-300 bg-base-100">
-                <div class="card-body items-center py-12 text-center">
-                    <p class="text-sm text-base-content/60">{{ _("You haven't added any coaches yet!") }}</p>
-                </div>
+            <div class="app-empty">
+                <p class="app-empty-text">{{ _("You haven't added any coaches yet!") }}</p>
             </div>
         {% endif %}
 
         {% if total_pages > 1 %}
-        <nav class="join mt-5 flex justify-center" aria-label="{{ _('Pagination') }}">
-            <a class="btn btn-sm join-item {% if page <= 1 %}btn-disabled pointer-events-none{% endif %}"
-               {% if page > 1 %}href="/coaches?page={{ page - 1 }}" hx-get="/coaches?page={{ page - 1 }}" hx-target="#coaches-content" hx-select="#coaches-content" hx-swap="outerHTML" hx-push-url="true"{% endif %} aria-label="{{ _('Previous') }}">«</a>
-            <button class="btn btn-sm join-item btn-disabled pointer-events-none tabular-nums" aria-disabled="true">{{ _('Page') }} {{ page }} {{ _('of') }} {{ total_pages }}</button>
-            <a class="btn btn-sm join-item {% if page >= total_pages %}btn-disabled pointer-events-none{% endif %}"
-               {% if page < total_pages %}href="/coaches?page={{ page + 1 }}" hx-get="/coaches?page={{ page + 1 }}" hx-target="#coaches-content" hx-select="#coaches-content" hx-swap="outerHTML" hx-push-url="true"{% endif %} aria-label="{{ _('Next') }}">»</a>
+        <nav aria-label="{{ _('Pagination') }}" class="app-pagination-wrap justify-center">
+            {% if page > 1 %}
+                <a href="/coaches?page={{ page - 1 }}" class="app-page-btn" aria-label="{{ _('Previous') }}">
+                    {{ icon("chevron-left", "size-4") }}
+                </a>
+            {% else %}
+                <span class="app-page-btn is-disabled" aria-hidden="true">{{ icon("chevron-left", "size-4") }}</span>
+            {% endif %}
+            <span class="app-page-status">{{ _('Page') }} {{ page }} {{ _('of') }} {{ total_pages }}</span>
+            {% if page < total_pages %}
+                <a href="/coaches?page={{ page + 1 }}" class="app-page-btn" aria-label="{{ _('Next') }}">
+                    {{ icon("chevron-right", "size-4") }}
+                </a>
+            {% else %}
+                <span class="app-page-btn is-disabled" aria-hidden="true">{{ icon("chevron-right", "size-4") }}</span>
+            {% endif %}
         </nav>
         {% endif %}
     </div>

@@ -1,64 +1,68 @@
-<dialog id="apply-template-modal" class="modal modal-bottom sm:modal-middle modal-open" hx-boost="false">
-    <div class="modal-box max-h-[85vh] overflow-y-auto rounded-t-box border border-base-300 bg-base-100 pb-8 sm:rounded-box">
-        <div class="mx-auto mb-5 h-1.5 w-10 rounded-full bg-base-content/20 sm:hidden"></div>
-        <h3 class="mb-5 text-xl font-semibold tracking-tight">
-            {{ _('Apply') }} {{ template.template_name or (_('Template') ~ ' ' ~ template.type) }}
-        </h3>
-        <form
-            hx-post="/templates/{{ template.id }}/apply"
-            hx-boost="false"
-            hx-swap="none"
-            hx-on:htmx:after-request="if(event.detail.successful){document.getElementById('modal-container').innerHTML='';}"
-            class="flex flex-col gap-4"
-        >
-            <label class="select w-full">
-                <span class="label">{{ _('Coach') }}</span>
-                <select name="coach" class="w-full">
-                    {% for coach in coaches %}
-                        <option value="{{ coach.id }}" {% if loop.first %}selected{% endif %}>
-                            {{ coach.first_name ~ ' ' ~ coach.last_name }}
-                        </option>
-                    {% endfor %}
-                </select>
-            </label>
+<dialog id="apply-template-modal" class="app-modal" aria-modal="true">
+    <div class="modal-surface">
+        <button type="button" class="modal-close" data-modal-close aria-label="{{ _('Close') }}">
+            <span aria-hidden="true">&times;</span>
+        </button>
+        <div class="modal-head">
+            <h2 class="modal-title">
+                {{ _('Apply') }} {{ template.template_name or (_('Template') ~ ' ' ~ template.type) }}
+            </h2>
+        </div>
+        <div class="modal-body">
+            <form
+                method="post"
+                action="/templates/{{ template.id }}/apply"
+                class="app-form"
+            >
+                <label class="app-field">
+                    <span class="app-label">{{ _('Coach') }}</span>
+                    <select name="coach" class="app-select">
+                        {% for coach in coaches %}
+                            <option value="{{ coach.id }}" {% if loop.first %}selected{% endif %}>
+                                {{ coach.first_name ~ ' ' ~ coach.last_name }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </label>
 
-            <label class="select w-full">
-                <span class="label">{{ _('Select trainee') }}</span>
-                <select name="trainee" class="w-full" required>
-                    <option value="" selected disabled>{{ _('Select a trainee...') }}</option>
-                    {% for trainee in trainees %}
-                        <option value="{{ trainee.id }}">
-                            {{ (trainee.expand['user'].first_name ~ ' ' ~ trainee.expand['user'].last_name) if trainee.expand and 'user' in trainee.expand else '' }}
-                        </option>
-                    {% endfor %}
-                </select>
-            </label>
+                <label class="app-field">
+                    <span class="app-label">{{ _('Select trainee') }}</span>
+                    <select name="trainee" class="app-select" required>
+                        <option value="" selected disabled>{{ _('Select a trainee...') }}</option>
+                        {% for trainee in trainees %}
+                            <option value="{{ trainee.id }}">
+                                {{ (trainee.expand['user'].first_name ~ ' ' ~ trainee.expand['user'].last_name) if trainee.expand and 'user' in trainee.expand else '' }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </label>
 
-            <div class="grid grid-cols-2 gap-4">
-                {% with name="start_date", label=_("Start date"), placeholder=_("Start date"), required="required" %}
-                    {% include 'components/datepicker.html' %}
-                {% endwith %}
-                {% with name="end_date", label=_("End date"), placeholder=_("End date"), required="required" %}
-                    {% include 'components/datepicker.html' %}
-                {% endwith %}
-            </div>
+                <div class="app-form-grid app-form-grid-2">
+                    {% with name="start_date", label=_("Start date"), placeholder=_("Start date"), required="required" %}
+                        {% include 'components/datepicker.html' %}
+                    {% endwith %}
+                    {% with name="end_date", label=_("End date"), placeholder=_("End date"), required="required" %}
+                        {% include 'components/datepicker.html' %}
+                    {% endwith %}
+                </div>
 
-            <label class="floating-label">
-                <span>{{ _('Notes') }}</span>
-                <textarea name="notes" class="textarea h-24 w-full" placeholder="{{ _('Notes') }}"></textarea>
-            </label>
+                <label class="app-field">
+                    <span class="app-label">{{ _('Notes') }}</span>
+                    <textarea name="notes" class="app-textarea" placeholder="{{ _('Notes') }}"></textarea>
+                </label>
 
-            <input type="hidden" name="template_id" value="{{ template.id }}" />
+                <input type="hidden" name="template_id" value="{{ template.id }}" />
 
-            <div class="modal-action mt-2 flex gap-2">
-                <button type="button" class="btn btn-ghost flex-1" onclick="document.getElementById('modal-container').innerHTML = ''">
-                    {{ _('Cancel') }}
-                </button>
-                <button type="submit" class="btn btn-primary flex-[2]" hx-disabled-elt="this">
-                    {{ _('Create plan') }}
-                </button>
-            </div>
-        </form>
+                <div class="modal-actions">
+                    <button type="button" class="btn-gyme btn-gyme-ghost" data-modal-close>
+                        {{ _('Cancel') }}
+                    </button>
+                    <button type="submit" class="btn-gyme btn-gyme-primary is-grow">
+                        <span class="app-spinner" aria-hidden="true"></span>
+                        {{ _('Create plan') }}
+                    </button>
+                </div>
+            </form>
+        </div>
     </div>
-    <div class="modal-backdrop bg-base-content/30 backdrop-blur-sm cursor-pointer" hx-on:click="document.getElementById('modal-container').innerHTML = ''" hx-boost="false"></div>
 </dialog>

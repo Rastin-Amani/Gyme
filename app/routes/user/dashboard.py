@@ -3,19 +3,33 @@ from ...templates import templates
 from fastapi.responses import HTMLResponse
 from app.services.trainee import get_trainee_by_user
 from app.services.plan import get_plans_by_trainee, get_plan_by_id
-from app.services.progress import get_progress_by_plan
-from app.services.item import get_items_by_plan_seq, list_items_by_plan
+from app.services.item import list_items_by_plan
 from app.security import pb_escape, ALLOWED_PLAN_TYPES, sanitize_collection_name
-from app.utils import pmap
+from app.utils import flash_redirect, pmap
 from app.i18n import _
 
 router = APIRouter()
 
 
+def _plan_type(plan):
+    return plan.type.value if hasattr(plan.type, "value") else str(plan.type or "")
+
+
+def _fetch_rows(pb, collection, filter_str, fields=None, extra=None):
+    query_params = {"filter": filter_str}
+    if fields:
+        query_params["fields"] = fields
+    if extra:
+        query_params.update(extra)
+    try:
+        return pb.collection(collection).get_full_list(query_params=query_params)
+    except Exception:
+        return []
+
+
 @router.get("/user/dashboard", response_class=HTMLResponse)
 def trainee_dashboard(request: Request):
     pb = request.state.pb
-    # 🟢 Extract the string ID explicitly for your database filters
     tenant_id = request.state.tenant.id
     user = request.state.user
     if getattr(user, "role", None) != "trainee":
@@ -28,48 +42,82 @@ def trainee_dashboard(request: Request):
         from fastapi.responses import RedirectResponse
 
         return RedirectResponse(url="/login")
-    plans = get_plans_by_trainee(pb, tenant_id, trainee.id)
+    plans = get_plans_by_trainee(pb, tenant_id, trainee.id, expand=False)
 
+    tenant_filter = f'tenant="{pb_escape(tenant_id)}"'
     categorized = {"training": [], "diet": [], "steroid": []}
+    plan_ids_by_type = {}
+    for p in plans:
+        ptype = _plan_type(p)
+        if ptype in ALLOWED_PLAN_TYPES and getattr(p, "id", None):
+            plan_ids_by_type.setdefault(ptype, []).append(p.id)
 
-    def build_entry(p):
-        """Progress + current-seq items for one plan (2 PB round-trips)."""
-        plan_type = p.type.value if hasattr(p.type, "value") else str(p.type)
-        if plan_type not in ALLOWED_PLAN_TYPES:
-            return None, None
-
+    tasks = [
+        lambda: (
+            "__progress__",
+            _fetch_rows(pb, "plan_progress", tenant_filter, "id,plan,current_seq"),
+        )
+    ]
+    for ptype, ids in plan_ids_by_type.items():
         try:
-            progress = get_progress_by_plan(pb, tenant_id, p.id)
-            current_seq = progress.current_seq if progress else 1
-        except Exception:
-            progress = None
-            current_seq = 1
-
-        try:
-            coll_name = sanitize_collection_name(plan_type)
+            coll_name = sanitize_collection_name(ptype)
         except ValueError:
-            return None, None
-        try:
-            # 🟢 Passing tenant_id (string) and current_seq dynamically!
-            items = get_items_by_plan_seq(pb, tenant_id, coll_name, p.id, current_seq)
-        except Exception:
-            items = []
+            continue
+        plan_filter = " || ".join(f'plan="{pb_escape(pid)}"' for pid in ids)
+        tasks.append(
+            lambda ptype=ptype, coll_name=coll_name, plan_filter=plan_filter: (
+                ptype,
+                _fetch_rows(
+                    pb,
+                    coll_name,
+                    f"{tenant_filter} && ({plan_filter})",
+                    extra={"order": "+seq"},
+                ),
+            )
+        )
 
-        # 🟢 Map to native dict to keep Jinja2 templates happy
-        plan_dict = {
-            "id": getattr(p, "id", None),
-            "title": getattr(p, "title", None),
-            "start_date": getattr(p, "start_date", None),
-            "end_date": getattr(p, "end_date", None),
-            "progress": progress,
-            "items": items,
-        }
-        return plan_type, plan_dict
+    rows_by_type = {}
+    progress_rows = []
+    for key, rows in pmap(lambda fn: fn(), tasks):
+        if key == "__progress__":
+            progress_rows = rows
+        else:
+            rows_by_type[key] = rows
 
-    # Plans are independent — fetch them concurrently instead of N × 2 serial RTTs.
-    for plan_type, plan_dict in pmap(build_entry, plans):
-        if plan_type in categorized:
-            categorized[plan_type].append(plan_dict)
+    progress_by_plan = {}
+    for row in progress_rows:
+        pid = getattr(row, "plan", None)
+        if pid and pid not in progress_by_plan:
+            progress_by_plan[pid] = row
+
+    items_by_plan = {}
+    for rows in rows_by_type.values():
+        for item in rows:
+            pid = getattr(item, "plan", None)
+            if pid:
+                items_by_plan.setdefault(pid, []).append(item)
+
+    for p in plans:
+        ptype = _plan_type(p)
+        if ptype not in categorized:
+            continue
+        progress = progress_by_plan.get(p.id)
+        current_seq = getattr(progress, "current_seq", 1) if progress else 1
+        items = [
+            item
+            for item in items_by_plan.get(p.id, [])
+            if str(getattr(item, "seq", "")) == str(current_seq)
+        ]
+        categorized[ptype].append(
+            {
+                "id": getattr(p, "id", None),
+                "title": getattr(p, "title", None),
+                "start_date": getattr(p, "start_date", None),
+                "end_date": getattr(p, "end_date", None),
+                "progress": progress,
+                "items": items,
+            }
+        )
 
     return templates.TemplateResponse(
         request=request,
@@ -78,7 +126,7 @@ def trainee_dashboard(request: Request):
             "request": request,
             "title": _("Today"),
             "user": user,
-            "tenant": request.state.tenant,  # Frontend might still want the object
+            "tenant": request.state.tenant,
             "trainee": trainee,
             "plans": categorized,
         },
@@ -97,29 +145,29 @@ def mark_plan_done(plan_id: str, request: Request):
     if not trainee:
         return Response(status_code=403)
     # Ensure plan is assigned to this trainee and tenant
-    plan_check = get_plan_by_id(pb, tenant_id, plan_id)
-    if str(getattr(plan_check, "trainee", "")) != str(trainee.id):
+    plan = get_plan_by_id(pb, tenant_id, plan_id, expand=False)
+    if str(getattr(plan, "trainee", "")) != str(trainee.id):
         return Response(status_code=403)
 
-    # 1. Try to fetch existing progress
-    try:
-        records = pb.collection("plan_progress").get_full_list(
-            query_params={
-                "filter": f'plan="{pb_escape(plan_id)}" && tenant="{pb_escape(tenant_id)}"'
-            }
-        )
-        progress = records[0] if records else None
-    except Exception:
-        progress = None
-
-    # 2. Logic: Update existing OR Create new
-    plan = get_plan_by_id(pb, tenant_id, plan_id)
-    plan_type = plan.type.value if hasattr(plan.type, "value") else str(plan.type)
+    plan_type = _plan_type(plan)
     if plan_type not in ALLOWED_PLAN_TYPES:
         return Response(status_code=400)
     coll = sanitize_collection_name(plan_type)
-    all_items = list_items_by_plan(pb, tenant_id, coll, plan=plan_id, per_page=500)
-    seqs = sorted({int(getattr(item, "seq", 1)) for item in all_items.items}) or [1]
+
+    # Progress + current items are independent once the plan is verified.
+    progress_rows, all_items = pmap(
+        lambda fn: fn(),
+        [
+            lambda: _fetch_rows(
+                pb,
+                "plan_progress",
+                f'plan="{pb_escape(plan_id)}" && tenant="{pb_escape(tenant_id)}"',
+            ),
+            lambda: list_items_by_plan(pb, tenant_id, coll, plan=plan_id, per_page=500),
+        ],
+    )
+    progress = progress_rows[0] if progress_rows else None
+    seqs = sorted({int(getattr(item, "seq", 1)) for item in getattr(all_items, "items", [])}) or [1]
 
     # 3. Find next seq with wrap
     current_seq = getattr(progress, "current_seq", seqs[0]) if progress else seqs[0]
@@ -136,14 +184,4 @@ def mark_plan_done(plan_id: str, request: Request):
             {"tenant": tenant_id, "plan": plan_id, "current_seq": next_seq}
         )
 
-    # 3. Return an HTMX response to trigger the UI update ⚡
-    # Granular: no HX-Refresh (that reloads the whole app shell). The button
-    # already updated optimistically (motion.js); just confirm via toast —
-    # the next dashboard load reconciles with server truth.
-    from app.utils import hx_toast
-    from app.i18n import _ as _i18n
-
-    headers = hx_toast(_i18n("Day marked as done."), "success")
-    response = Response(status_code=200, headers=headers)
-
-    return response
+    return flash_redirect("/user/dashboard", _("Day marked as done."), "success")

@@ -16,72 +16,51 @@
             action_label=page_action,
         ) }}
 
-        <div role="tablist" class="tabs tabs-box mb-6 w-full bg-base-200 p-1 sm:w-auto">
+        <div class="app-segment mb-6" role="tablist">
             <a
                 href="/plans"
                 role="tab"
-                class="tab flex-1 sm:flex-none {{ 'tab-active' if not is_template else '' }}"
-                hx-get="/plans"
-                hx-target="#plans-content"
-                hx-swap="outerHTML"
-                hx-select="#plans-content"
-                hx-push-url="true"
+                class="app-segment-item"
+                {% if not is_template %}aria-current="page" aria-selected="true"{% else %}aria-selected="false"{% endif %}
             >
                 {{ _('Plans') }}
             </a>
             <a
                 href="/plans?is_template=true"
                 role="tab"
-                class="tab flex-1 sm:flex-none {{ 'tab-active' if is_template else '' }}"
-                hx-get="/plans?is_template=true"
-                hx-target="#plans-content"
-                hx-swap="outerHTML"
-                hx-select="#plans-content"
-                hx-push-url="true"
+                class="app-segment-item"
+                {% if is_template %}aria-current="page" aria-selected="true"{% else %}aria-selected="false"{% endif %}
             >
                 {{ _('Templates') }}
             </a>
         </div>
 
         {% if not is_template %}
-            <details id="plans-filter-panel" hx-preserve="true" class="collapse collapse-arrow mb-6 border border-base-300 bg-base-100">
-                <summary class="collapse-title flex min-h-12 items-center text-sm font-semibold">{{ _('Search and filter') }}</summary>
-                <div class="collapse-content">
-                    <form id="search-filter-form" class="grid grid-cols-1 gap-4 pt-2">
-                        <label class="input w-full">
-                            <span class="label">{{ _('Search') }}</span>
+            <details id="plans-filter-panel" class="app-filter mb-6">
+                <summary class="app-filter-summary">
+                    <span class="app-filter-chevron" aria-hidden="true">{{ icon("chevron-left", "size-4 -rotate-90") }}</span>
+                    <span>{{ _('Search and filter') }}</span>
+                </summary>
+                <div class="app-filter-body">
+                    <form id="search-filter-form" method="get" action="/plans" class="app-form">
+                        <label class="app-field">
+                            <span class="app-label">{{ _('Search') }}</span>
                             <input
                                 type="text"
                                 name="query"
                                 id="search-input"
                                 placeholder="{{ _('Search (trainee name, coach name...)') }}"
-                                class="w-full"
+                                class="app-input"
                                 value="{{ search_query or '' }}"
-                                hx-get="/plans?page=1"
-                                hx-target="#plans-content"
-                                hx-select="#plans-content"
-                                hx-swap="outerHTML"
-                                hx-push-url="true"
-                                hx-trigger="keyup changed delay:500ms, search"
-                                hx-include="closest form"
-                                hx-sync="closest form:replace"
                             />
                         </label>
 
-                        <label class="select w-full">
-                            <span class="label">{{ _('Plan type') }}</span>
+                        <label class="app-field">
+                            <span class="app-label">{{ _('Plan type') }}</span>
                             <select
                                 name="type"
                                 id="type-filter"
-                                class="w-full"
-                                hx-get="/plans?page=1"
-                                hx-target="#plans-content"
-                                hx-select="#plans-content"
-                                hx-swap="outerHTML"
-                                hx-push-url="true"
-                                hx-trigger="change"
-                                hx-include="closest form"
-                                hx-sync="closest form:replace"
+                                class="app-select"
                             >
                                 <option value="" {% if not filter_params.type %}selected{% endif %}>{{ _('All') }}</option>
                                 <option value="diet" {% if filter_params.type == 'diet' %}selected{% endif %}>{{ _('Diet') }}</option>
@@ -90,14 +69,14 @@
                             </select>
                         </label>
 
-                        <button
-                            type="button"
-                            id="clear-filters"
-                            class="btn btn-ghost btn-block mt-1"
-                            onclick="clearAllFilters()"
-                        >
-                            {{ _('Clear filters') }}
-                        </button>
+                        {% if filter_params.coach_id %}
+                            <input type="hidden" name="coach_id" value="{{ filter_params.coach_id }}" />
+                        {% endif %}
+
+                        <div class="app-form-actions">
+                            <a href="/plans" class="btn-gyme btn-gyme-ghost">{{ _('Clear filters') }}</a>
+                            <button type="submit" class="btn-gyme btn-gyme-primary">{{ _('Search') }}</button>
+                        </div>
                     </form>
                 </div>
             </details>
@@ -110,10 +89,10 @@
         {% else %}
             <div id="plans-table-container">
                 {% if plans|length > 0 %}
-                    <ul class="list overflow-hidden rounded-box border border-base-300 bg-base-100">
+                    <div class="app-list">
                         {% for plan in plans %}
-                            <li class="list-row items-center gap-3 px-4 py-3 transition-colors hover:bg-base-200/60">
-                                <span class="grid size-10 shrink-0 place-items-center rounded-full bg-base-200 text-base-content/60" aria-hidden="true">
+                            <div class="app-row">
+                                <span class="app-row-icon" aria-hidden="true">
                                     {% if plan.type == 'diet' %}
                                         {{ icon("apple", "size-5") }}
                                     {% elif plan.type == 'training' %}
@@ -122,11 +101,11 @@
                                         {{ icon("tag", "size-5") }}
                                     {% endif %}
                                 </span>
-                                <div class="min-w-0">
-                                    <span class="block truncate text-sm font-semibold">
+                                <div class="app-row-main">
+                                    <span class="app-row-title">
                                         {{ (plan.expand['trainee'].expand['user'].first_name ~ ' ' ~ plan.expand['trainee'].expand['user'].last_name) if plan.expand and 'trainee' in plan.expand and plan.expand['trainee'] and plan.expand['trainee'].expand and 'user' in plan.expand['trainee'].expand else '-' }}
                                     </span>
-                                    <span class="block truncate text-xs text-base-content/55">
+                                    <span class="app-row-sub">
                                         {% if plan.type == 'diet' %}
                                             {{ _('Diet') }}
                                         {% elif plan.type == 'training' %}
@@ -137,75 +116,57 @@
                                         · {{ plan.days_per_week or '-' }} {{ _('days/week') }}
                                     </span>
                                 </div>
-                                <a href="/plans/{{ plan.id }}" class="btn btn-ghost btn-square btn-sm ms-auto" aria-label="{{ _('View') }}">
-                                    {{ icon("chevron-right", "size-4 text-base-content/40") }}
+                                <a href="/plans/{{ plan.id }}" class="app-row-arrow" aria-label="{{ _('View') }}">
+                                    {{ icon("chevron-right", "size-4") }}
                                 </a>
-                            </li>
+                            </div>
                         {% endfor %}
-                    </ul>
+                    </div>
                 {% else %}
-                    <div class="card border border-dashed border-base-300 bg-base-100">
-                        <div class="card-body items-center py-12 text-center">
-                            <p class="text-sm text-base-content/60">
-                                {% if is_search_result or show_empty_state %}
-                                    {{ empty_message }}
-                                {% else %}
-                                    {{ _("You haven't created any plans yet!") }}
-                                {% endif %}
-                            </p>
-                        </div>
+                    <div class="app-empty">
+                        <p class="app-empty-text">
+                            {% if is_search_result or show_empty_state %}
+                                {{ empty_message }}
+                            {% else %}
+                                {{ _("You haven't created any plans yet!") }}
+                            {% endif %}
+                        </p>
                     </div>
                 {% endif %}
             </div>
 
             {% if total_pages > 1 %}
                 {% set page_qs = '&query=' ~ ((search_query or '')|urlencode) ~ '&type=' ~ ((filter_params.type or '')|urlencode) ~ '&coach_id=' ~ ((filter_params.coach_id or '')|urlencode) ~ '&is_template=' ~ is_template %}
-                <div class="join mt-5 flex justify-center">
-                    <a
+                <div class="app-pagination-wrap justify-center">
+                    <nav aria-label="{{ _('Pagination') }}" class="app-pagination">
                         {% if page > 1 %}
-                        href="/plans?page={{ page - 1 }}{{ page_qs }}"
-                        hx-get="/plans?page={{ page - 1 }}{{ page_qs }}"
-                        hx-target="#plans-content"
-                        hx-select="#plans-content"
-                        hx-swap="outerHTML"
-                        hx-push-url="true"
+                            <a
+                                href="/plans?page={{ page - 1 }}{{ page_qs }}"
+                                class="app-page-btn"
+                                aria-label="{{ _('Previous') }}"
+                            >
+                                {{ icon("chevron-left", "size-4") }}
+                            </a>
+                        {% else %}
+                            <span class="app-page-btn is-disabled" aria-hidden="true">{{ icon("chevron-left", "size-4") }}</span>
                         {% endif %}
-                        class="btn btn-sm join-item {% if page <= 1 %}btn-disabled pointer-events-none{% endif %}"
-                    >
-                        {{ icon("chevron-left", "size-4") }}
-                    </a>
-                    <span class="join-item grid place-items-center px-3 text-xs font-medium tabular-nums text-base-content/60">
-                        {{ _('Page') }} {{ page }} {{ _('of') }} {{ total_pages }}
-                    </span>
-                    <a
+                        <span class="app-page-status">
+                            {{ _('Page') }} {{ page }} {{ _('of') }} {{ total_pages }}
+                        </span>
                         {% if page < total_pages %}
-                        href="/plans?page={{ page + 1 }}{{ page_qs }}"
-                        hx-get="/plans?page={{ page + 1 }}{{ page_qs }}"
-                        hx-target="#plans-content"
-                        hx-select="#plans-content"
-                        hx-swap="outerHTML"
-                        hx-push-url="true"
+                            <a
+                                href="/plans?page={{ page + 1 }}{{ page_qs }}"
+                                class="app-page-btn"
+                                aria-label="{{ _('Next') }}"
+                            >
+                                {{ icon("chevron-right", "size-4") }}
+                            </a>
+                        {% else %}
+                            <span class="app-page-btn is-disabled" aria-hidden="true">{{ icon("chevron-right", "size-4") }}</span>
                         {% endif %}
-                        class="btn btn-sm join-item {% if page >= total_pages %}btn-disabled pointer-events-none{% endif %}"
-                    >{{ icon("chevron-right", "size-4") }}</a>
+                    </nav>
                 </div>
             {% endif %}
         {% endif %}
-
-        <script>
-            function clearAllFilters() {
-                const el = (id) => document.getElementById(id);
-                if (el('search-input')) el('search-input').value = '';
-                if (el('type-filter')) el('type-filter').value = '';
-                if (el('coach-filter')) el('coach-filter').value = '';
-                // HTMX nav — keeps SPA feel, re-renders filters via server
-                htmx.ajax('GET', '/plans', {
-                    target: '#plans-content',
-                    swap: 'outerHTML',
-                    select: '#plans-content',
-                    push: 'true',
-                });
-            }
-        </script>
     </div>
 {% endblock %}

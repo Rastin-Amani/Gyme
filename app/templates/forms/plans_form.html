@@ -3,38 +3,38 @@
 {% block dashboard_content %}
     <div data-page-title="{{ title }}">
     {{ page_header(title) }}
-    <form hx-post="{{ '/plans/' + plan.id if plan else '/plans' }}">
+    <form method="post" action="{{ '/plans/' ~ plan.id if plan else '/plans' }}" class="app-form">
         <!-- Hidden field to submit is_template status -->
         <input type="hidden" name="is_template" value="{{ 'true' if is_template else 'false' }}" />
 
-        <div class="card border border-base-300 bg-base-100">
-            <div class="card-body gap-4 p-5">
+        <div class="app-card">
+            <div class="app-card-body">
                 {% if is_template %}
-                    <label class="input w-full">
-                        <span class="label">{{ _('Template name') }}</span>
+                    <label class="app-field">
+                        <span class="app-label">{{ _('Template name') }}</span>
                         <input
                             type="text"
                             name="template_name"
-                            class="w-full"
+                            class="app-input"
                             placeholder="{{ _('e.g. Keto plan') }}"
-                            value="{{ plan.template_name or '' }}"
+                            value="{{ plan.template_name or '' if plan else '' }}"
                         />
                     </label>
                 {% endif %}
 
-                <label class="select w-full">
-                    <span class="label">{{ _('Plan type') }}</span>
-                    <select name="type" class="w-full" {% if plan %}disabled{% endif %}>
-                        <option value="training" {{ 'selected' if plan.type == 'training' else '' }}>{{ _('Training') }}</option>
-                        <option value="diet" {{ 'selected' if plan.type == 'diet' else '' }}>{{ _('Diet') }}</option>
-                        <option value="steroid" {{ 'selected' if plan.type == 'steroid' else '' }}>{{ _('Steroid') }}</option>
+                <label class="app-field">
+                    <span class="app-label">{{ _('Plan type') }}</span>
+                    <select name="type" class="app-select" {% if plan %}disabled{% endif %}>
+                        <option value="training" {{ 'selected' if plan and plan.type == 'training' else '' }}>{{ _('Training') }}</option>
+                        <option value="diet" {{ 'selected' if plan and plan.type == 'diet' else '' }}>{{ _('Diet') }}</option>
+                        <option value="steroid" {{ 'selected' if plan and plan.type == 'steroid' else '' }}>{{ _('Steroid') }}</option>
                     </select>
                     {% if plan %}<input type="hidden" name="type" value="{{ plan.type }}" />{% endif %}
                 </label>
 
-                <label class="select w-full">
-                    <span class="label">{{ _('Coach') }}</span>
-                    <select name="coach" class="w-full">
+                <label class="app-field">
+                    <span class="app-label">{{ _('Coach') }}</span>
+                    <select name="coach" class="app-select">
                         {% for coach in coaches %}
                             <option
                                 value="{{ coach.id }}"
@@ -47,13 +47,13 @@
                 </label>
 
                 {% if not is_template %}
-                    <label class="select w-full">
-                        <span class="label">{{ _('Trainee') }}</span>
-                        <select name="trainee" class="w-full" required>
+                    <label class="app-field">
+                        <span class="app-label">{{ _('Trainee') }}</span>
+                        <select name="trainee" class="app-select" required>
                             {% for trainee in trainees %}
                                 <option
                                     value="{{ trainee.id }}"
-                                    {{ 'selected' if plan.trainee == trainee.id else '' }}
+                                    {{ 'selected' if plan and plan.trainee == trainee.id else '' }}
                                 >
                                     {{ (trainee.expand['user'].first_name ~ ' ' ~ trainee.expand['user'].last_name) if trainee.expand and 'user' in trainee.expand else '' }}
                                 </option>
@@ -65,56 +65,65 @@
         </div>
 
         {{ section_title(_('Schedule')) }}
-        <div class="card border border-base-300 bg-base-100">
-            <div class="card-body gap-4 p-5">
+        <div class="app-card">
+            <div class="app-card-body">
                 {% if not is_template %}
-                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        {% with name="start_date", label=_("Start date"), placeholder=_("Start date"), value=plan.start_date %}
+                    <div class="app-form-grid app-form-grid-2">
+                        {% with name="start_date", label=_("Start date"), placeholder=_("Start date"), value=(plan.start_date if plan else '') %}
                             {% include 'components/datepicker.html' %}
                         {% endwith %}
-                        {% with name="end_date", label=_("End date"), placeholder=_("End date"), value=plan.end_date %}
+                        {% with name="end_date", label=_("End date"), placeholder=_("End date"), value=(plan.end_date if plan else '') %}
                             {% include 'components/datepicker.html' %}
                         {% endwith %}
                     </div>
                 {% endif %}
 
-                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <label class="input w-full">
-                        <span class="label">{{ _('Days per week') }}</span>
+                <div class="app-form-grid app-form-grid-2">
+                    <label class="app-field">
+                        <span class="app-label">{{ _('Days per week') }}</span>
                         <input
                             type="number"
                             name="days_per_week"
-                            class="w-full tabular-nums"
+                            class="app-input tabular-nums"
                             min="1"
                             max="7"
-                            value="{{ plan.days_per_week or '3' }}"
+                            value="{{ (plan.days_per_week if plan else none) or '3' }}"
                         />
                     </label>
-                    <label class="select w-full">
-                        <span class="label">{{ _('Status') }}</span>
-                        <select name="status" class="w-full">
-                            <option value="active" {{ 'selected' if plan.status == 'active' else '' }}>{{ _('Active') }}</option>
-                            <option value="inactive" {{ 'selected' if plan.status == 'inactive' else '' }}>{{ _('Inactive') }}</option>
+                    <label class="app-field">
+                        <span class="app-label">{{ _('Status') }}</span>
+                        <select name="status" class="app-select">
+                            <option value="active" {{ 'selected' if not plan or plan.status == 'active' else '' }}>{{ _('Active') }}</option>
+                            <option value="inactive" {{ 'selected' if plan and plan.status == 'inactive' else '' }}>{{ _('Inactive') }}</option>
                         </select>
                     </label>
                 </div>
 
-                <label class="floating-label">
-                    <span>{{ _('Notes') }}</span>
-                    <textarea name="notes" class="textarea h-28 w-full" placeholder="{{ _('Notes') }}">{{ plan.notes.strip() if plan.notes else '' }}</textarea>
+                <label class="app-field">
+                    <span class="app-label">{{ _('Notes') }}</span>
+                    <textarea name="notes" class="app-textarea app-textarea-lg" placeholder="{{ _('Notes') }}">{{ plan.notes.strip() if plan and plan.notes else '' }}</textarea>
                 </label>
             </div>
         </div>
 
-        <div class="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <div class="app-form-actions">
+            {% if plan %}
+                <button
+                    type="button"
+                    class="btn-gyme btn-gyme-danger app-action-start"
+                    data-modal-open="/plans/{{ plan.id }}/confirm-delete"
+                >
+                    {{ _('Delete') }}
+                </button>
+            {% endif %}
             <a
                 href="{{ '/plans?is_template=true' if is_template else '/plans' }}"
-                class="btn btn-ghost"
-                hx-boost="false"
+                class="btn-gyme btn-gyme-ghost"
             >
                 {{ _('Cancel') }}
             </a>
-            <button type="submit" class="btn btn-primary transition-transform active:scale-[0.98]" hx-disabled-elt="this">
+            <button type="submit" class="btn-gyme btn-gyme-primary">
+                <span class="app-spinner" aria-hidden="true"></span>
                 {% if plan %}
                     {{ _('Update plan') }}
                 {% elif is_template %}
@@ -124,19 +133,6 @@
                 {% endif %}
             </button>
         </div>
-
-        {% if plan %}
-            <button
-                type="button"
-                class="btn btn-ghost btn-error btn-block mt-3"
-                hx-get="/plans/{{ plan.id }}/confirm-delete"
-                hx-target="#modal-container"
-                hx-swap="innerHTML"
-                hx-boost="false"
-            >
-                {{ _('Delete') }}
-            </button>
-        {% endif %}
     </form>
     </div>
 {% endblock %}

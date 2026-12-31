@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Request
-from app.services.dashboard import get_owner_dashboard_stats, get_coach_stats
+from app.services.dashboard import get_dashboard_bundle, get_coach_stats
 from ..templates import templates
 from fastapi.responses import RedirectResponse
 from structlog import get_logger
@@ -18,19 +18,14 @@ def owner_dashboard(request: Request, timeframe: str = "all"):
     tenant_id = request.state.tenant.id
     logger.info("dashboard.hit", role=user.role, tenant=tenant_id)
 
-    # Fetch the stats based on the selected timeframe
-    stats = get_owner_dashboard_stats(pb, tenant_id, timeframe)
     if user.role == "trainee":
         return RedirectResponse(url="/user/dashboard")
 
     # Determine if we should show coach section
     is_owner_coach = user.role == "coach"
-    coach_id = user.id if is_owner_coach else None
 
-    # Always include owner's stats if they have plans, even if not a coach
-    coach_stats = get_coach_stats(
-        pb, tenant_id, coach_id=coach_id, owner_id=user.id, timeframe=timeframe
-    )
+    # Fetch stats and coach rows in one concurrent query wave
+    stats, coach_stats = get_dashboard_bundle(pb, tenant_id, user, timeframe)
 
     context = {
         "title": _("Management dashboard"),
@@ -43,13 +38,6 @@ def owner_dashboard(request: Request, timeframe: str = "all"):
         "coach_stats": coach_stats,
     }
 
-    # HTMX: timeframe dropdown → return dashboard content (stats + coach section), not whole page
-    if request.headers.get("hx-target", "").lstrip("#") == "dashboard-content":
-        return templates.TemplateResponse(
-            request=request, name="components/dashboard_content.html", context=context
-        )
-
-    # Standard full page load
     return templates.TemplateResponse(
         request=request, name="pages/owner/dashboard.html", context=context
     )
@@ -148,9 +136,14 @@ def coach_stats_fragment(request: Request):
     # If owner is also a coach, only show their own stats
     coach_id = user.id if user.role == "coach" else None
 
-    stats = get_coach_stats(pb, tenant_id, coach_id=coach_id, owner_id=user.id)
-
     is_owner_coach = user.role == "coach"
+    stats = get_coach_stats(
+        pb,
+        tenant_id,
+        coach_id=coach_id,
+        owner_id=user.id,
+        coach_obj=user if is_owner_coach else None,
+    )
 
     return templates.TemplateResponse(
         request=request,

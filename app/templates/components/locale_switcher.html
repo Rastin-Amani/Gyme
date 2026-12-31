@@ -1,17 +1,17 @@
 {# Reusable language switcher — native <details> so the menu opens on click
    without relying on :focus-within (which fights autofocus on forms).
-   hx-boost="false": full page load so <html lang/dir> updates.
+   Plain links: a full page load so <html lang/dir> updates.
 
    Placement is a parameter, never an inherited variable:
-   - `up=true`  → opens upward and to the start (sidebar footer).
+   - `up=true`  → opens upward beside the sidebar footer.
    - otherwise  → opens downward, aligned to the end edge (header, login).
    Jinja `{% include %}` shares the caller's context, so `{% with %}` at the
    call site keeps one switcher's placement from leaking into the next.
 #}
 
-<details class="dropdown {{ 'dropdown-top dropdown-start' if up|default(false) else 'dropdown-end' }}" hx-boost="false">
+<details class="app-locale {{ 'app-locale-up' if up|default(false) else '' }}">
     <summary
-        class="btn btn-ghost btn-circle btn-sm"
+        class="app-icon-btn"
         aria-label="{{ _('Change language') }}"
         aria-haspopup="menu"
         title="{{ locale.native_name }}"
@@ -22,14 +22,14 @@
         tabindex="-1"
         role="menu"
         aria-label="{{ _('Available languages') }}"
-        class="menu dropdown-content z-50 mt-1 w-52 rounded-box border border-base-300 bg-base-100 p-2"
+        class="app-locale-menu m-0 list-none p-1.5"
     >
         {% set next_path = (request.url.path ~ ('?' ~ request.url.query if request.url.query else '')) if request is defined and request else '/' %}
         {% for l in locale.enabled() %}
         <li>
             <a
                 href="/locale/{{ l.code }}?next={{ next_path | urlencode }}"
-                class="flex items-center gap-2.5{% if l.code == locale.code %} menu-active{% endif %}"
+                class="app-locale-item"
                 {% if l.code == locale.code %}aria-current="true"{% endif %}
                 lang="{{ l.code }}"
                 dir="ltr"

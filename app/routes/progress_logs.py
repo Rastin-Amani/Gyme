@@ -1,16 +1,14 @@
 from fastapi import APIRouter, Request, Form, UploadFile, File, HTTPException
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import RedirectResponse
 from ..templates import templates
-from app.utils import hx_toast, hx_toast_now
+from app.utils import flash_redirect
 from app.services.trainee import get_trainee_by_id, update_trainee
 from app.services.progress_logs import (
     create_progress_log,
-    get_progress_log_by_id,
     update_progress_log,
     get_progress_log_with_tenant_check,
 )
 from typing import List
-import json
 import os
 import re
 from app.i18n import _
@@ -76,16 +74,12 @@ async def save_progress_log(
         tenant_id = request.state.tenant.id
         user = request.state.user
         if getattr(user, "role", None) == "trainee":
-            return HTMLResponse(
-                content="", status_code=403, headers=hx_toast_now(_("Access denied"), "error")
-            )
+            return flash_redirect("/user/dashboard", _("Access denied"), "error")
         # Verify trainee belongs to tenant
         try:
             get_trainee_by_id(pb, tenant_id, trainee_id)
         except Exception:
-            return HTMLResponse(
-                content="", status_code=404, headers=hx_toast_now(_("Trainee not found"), "error")
-            )
+            return flash_redirect("/trainees", _("Trainee not found"), "error")
 
         # 🟢 Helper function to safely convert strings to floats with bounds
         def safe_float(val: str, min_v=None, max_v=None):
@@ -198,22 +192,22 @@ async def save_progress_log(
         # 2. Update the Trainee's main profile
         update_trainee(pb, trainee_id, {"height": parsed_height, "weight": parsed_weight})
 
-        # 3. Success! Delayed Redirect to Trainee Details
-        headers = hx_toast(_("Assessment recorded successfully. Redirecting..."), "success")
-
-        trigger_dict = json.loads(headers.get("HX-Trigger", "{}"))
-        trigger_dict["delayed-redirect"] = {"url": f"/trainees/{trainee_id}"}
-        headers["HX-Trigger"] = json.dumps(trigger_dict)
-
-        return HTMLResponse(content="", status_code=200, headers=headers)
+        return flash_redirect(
+            f"/trainees/{trainee_id}",
+            _("Assessment recorded successfully. Redirecting..."),
+            "success",
+        )
 
     except Exception as e:
         from structlog import get_logger
 
         logger = get_logger(__name__)
         logger.error("progress_log.create_failed", error=str(e), trainee_id=trainee_id)
-        headers = hx_toast(_("Error saving assessment. Please check the values."), "error")
-        return HTMLResponse(content="", status_code=200, headers=headers)
+        return flash_redirect(
+            f"/progress-log/new/{trainee_id}",
+            _("Error saving assessment. Please check the values."),
+            "error",
+        )
 
 
 # ──────────────────────────────────────────────
@@ -237,8 +231,7 @@ def edit_progress_log_form(request: Request, log_id: str):
 
         logger = get_logger(__name__)
         logger.error("progress_log.fetch_failed", error=str(e), log_id=log_id)
-        headers = hx_toast(_("Error loading assessment."), "error")
-        return HTMLResponse(content="", status_code=200, headers=headers)
+        return flash_redirect("/trainees", _("Error loading assessment."), "error")
 
     return templates.TemplateResponse(
         request=request,
@@ -276,23 +269,19 @@ async def save_progress_log_edit(
     whr: str = Form(""),
     progress_photos: List[UploadFile] = File(None),
 ):
+    trainee_id = ""
     try:
         pb = request.state.pb
         tenant_id = request.state.tenant.id
         user = request.state.user
         if getattr(user, "role", None) == "trainee":
-            return HTMLResponse(
-                content="", status_code=403, headers=hx_toast_now(_("Access denied"), "error")
-            )
+            return flash_redirect("/user/dashboard", _("Access denied"), "error")
         # Verify log belongs to tenant
         try:
-            get_progress_log_with_tenant_check(pb, tenant_id, log_id)
+            existing_log = get_progress_log_with_tenant_check(pb, tenant_id, log_id)
+            trainee_id = str(getattr(existing_log, "trainee", "") or "")
         except Exception:
-            return HTMLResponse(
-                content="",
-                status_code=404,
-                headers=hx_toast_now(_("Assessment not found"), "error"),
-            )
+            return flash_redirect("/trainees", _("Assessment not found"), "error")
 
         # 🟢 Helper function to safely convert strings to floats with bounds
         def safe_float(val: str, min_v=None, max_v=None):
@@ -382,26 +371,25 @@ async def save_progress_log_edit(
         update_progress_log(pb, log_id, log_data, file_uploads=file_uploads)
 
         # 2. Update the Trainee's main profile if height/weight changed
-        log = get_progress_log_by_id(pb, log_id)
-        # Double check tenant after fetch
-        if str(getattr(log, "tenant", tenant_id)) != str(tenant_id):
-            raise HTTPException(status_code=403, detail="Tenant mismatch")
-        update_trainee(pb, log.trainee, {"height": parsed_height, "weight": parsed_weight})
+        update_trainee(
+            pb,
+            str(getattr(existing_log, "trainee", "") or ""),
+            {"height": parsed_height, "weight": parsed_weight},
+        )
 
-        # 3. Success! Close modal and refresh
-        headers = hx_toast(_("Assessment updated successfully."), "success")
-
-        trigger_dict = json.loads(headers.get("HX-Trigger-After-Swap", "{}"))
-        trigger_dict["closeModal"] = True
-        trigger_dict["performListRefresh"] = True
-        headers["HX-Trigger-After-Swap"] = json.dumps(trigger_dict)
-
-        return HTMLResponse(content="", status_code=200, headers=headers)
+        return flash_redirect(
+            f"/trainees/{trainee_id}",
+            _("Assessment updated successfully."),
+            "success",
+        )
 
     except Exception as e:
         from structlog import get_logger
 
         logger = get_logger(__name__)
         logger.error("progress_log.update_failed", error=str(e), log_id=log_id)
-        headers = hx_toast(_("Error updating assessment. Please check the values."), "error")
-        return HTMLResponse(content="", status_code=200, headers=headers)
+        return flash_redirect(
+            f"/trainees/{trainee_id}" if trainee_id else "/trainees",
+            _("Error updating assessment. Please check the values."),
+            "error",
+        )

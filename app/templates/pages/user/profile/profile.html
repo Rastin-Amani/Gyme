@@ -1,7 +1,7 @@
 {% extends "layouts/dashboard.html" %}
 {% from "components/ui.html" import page_header with context %}
 {% block dashboard_content %}
-    <div data-page-title="{{ title }}">
+    <div class="app-page" data-page-title="{{ title }}">
         {{ page_header(
             user.first_name ~ ' ' ~ user.last_name,
             user.email,
@@ -9,21 +9,21 @@
             action_label=_('Change password'),
         ) }}
 
-        <div class="card border border-base-300 bg-base-100">
-            <ul class="list">
-                <li class="list-row items-center">
-                    <span class="text-sm text-base-content/60">{{ _('Status') }}</span>
-                    <span class="badge badge-soft badge-success badge-sm ms-auto">{{ _('Active') }}</span>
-                </li>
-                <li class="list-row items-center">
-                    <span class="text-sm text-base-content/60">{{ _('Account created') }}</span>
-                    <span class="ms-auto text-sm font-medium">{{ tenant.created | jalali_date or '-' }}</span>
-                </li>
-                <li class="list-row items-center">
-                    <span class="text-sm text-base-content/60">{{ _('Last updated') }}</span>
-                    <span class="ms-auto text-sm font-medium">{{ tenant.updated | jalali_date }}</span>
-                </li>
-            </ul>
+        <div class="app-card">
+            <div class="app-info-row">
+                <span class="app-info-label">{{ _('Status') }}</span>
+                <span class="app-info-value">
+                    <span class="app-badge app-badge-sm app-badge-success">{{ _('Active') }}</span>
+                </span>
+            </div>
+            <div class="app-info-row">
+                <span class="app-info-label">{{ _('Account created') }}</span>
+                <span class="app-info-value">{{ tenant.created | jalali_date or '-' }}</span>
+            </div>
+            <div class="app-info-row">
+                <span class="app-info-label">{{ _('Last updated') }}</span>
+                <span class="app-info-value">{{ tenant.updated | jalali_date }}</span>
+            </div>
         </div>
     </div>
 {% endblock %}

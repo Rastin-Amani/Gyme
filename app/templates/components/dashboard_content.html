@@ -1,28 +1,28 @@
-<div id="dashboard-content" class="grid grid-cols-1 gap-4 md:grid-cols-2" data-settle data-page-title="{{ title }}">
+<div id="dashboard-content" class="flex flex-col gap-4" data-settle data-page-title="{{ title }}">
     {% if user.role == 'owner' %}
         {% include "components/dashboard_stats.html" %}
     {% endif %}
 
     {% if show_coach_stats %}
-        <details class="collapse collapse-arrow border border-base-300 bg-base-100 md:col-span-2" open>
-            <summary class="collapse-title flex min-h-12 items-center gap-2 text-sm font-semibold">
+        <details class="app-card" open>
+            <summary class="app-filter-summary">
                 {{ icon("users", "size-5 text-primary") }}
                 <span>{{ _('Coach performance') }}</span>
-                <span class="badge badge-soft badge-secondary text-xs">{{ coach_stats|length }}</span>
+                <span class="app-badge app-badge-sm app-badge-pine">{{ coach_stats|length }}</span>
             </summary>
-            <div class="collapse-content">{% include "components/coach_stats.html" %}</div>
+            <div class="p-4 pt-0">{% include "components/coach_stats.html" %}</div>
         </details>
     {% endif %}
 
     {% if is_owner_coach %}
-        <div class="card border border-base-300 bg-base-100 md:col-span-2">
-            <div class="card-body gap-3 p-4">
+        <section class="app-card">
+            <div class="app-card-body">
                 <div class="flex items-center gap-2">
                     {{ icon("users", "size-5 text-primary") }}
-                    <h2 class="text-sm font-semibold">{{ _('Your performance') }}</h2>
+                    <h2 class="app-card-title">{{ _('Your performance') }}</h2>
                 </div>
                 {% include "components/coach_stats.html" %}
             </div>
-        </div>
+        </section>
     {% endif %}
 </div>

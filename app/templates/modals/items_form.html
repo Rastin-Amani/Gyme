@@ -2,23 +2,21 @@
 
 {% block modal_body %}
 <form
-    hx-post="{{ '/items/' + item.id if item else '/items' }}"
-    hx-boost="false"
-    hx-swap="none"
-    hx-on:htmx:after-request="if(event.detail.successful){document.getElementById('modal-container').innerHTML='';htmx.trigger(document.body,'performListRefresh');}"
-    class="flex flex-col gap-4"
+    method="post"
+    action="{{ '/items/' ~ item.id if item else '/items' }}"
+    class="app-form"
 >
     {% if plan_type == 'training' %}
-        <div class="flex flex-col gap-4">
-            <label class="input w-full">
-                <span class="label">{{ _('Exercise name') }}</span>
+        <div class="app-form">
+            <label class="app-field">
+                <span class="app-label">{{ _('Exercise name') }}</span>
                 <input
                     list="exercise-options"
                     type="text"
                     name="item_name"
-                    value="{{ item.name or '' }}"
+                    value="{{ item.name or '' if item else '' }}"
                     placeholder="{{ _('Exercise name (select or type)') }}"
-                    class="w-full validator"
+                    class="app-input"
                     autocomplete="on"
                     required
                 />
@@ -29,65 +27,65 @@
                 {% endfor %}
             </datalist>
 
-            <label class="select w-full">
-                <span class="label">{{ _('Exercise category') }}</span>
-                <select name="category" class="w-full" required>
+            <label class="app-field">
+                <span class="app-label">{{ _('Exercise category') }}</span>
+                <select name="category" class="app-select" required>
                     {% for cat in ['Warm-up', 'Corrective', 'Main', 'Cardio', 'Cool-down'] %}
-                        <option value="{{ cat }}" {% if item.category == cat %}selected{% endif %}>{{ _(cat) }}</option>
+                        <option value="{{ cat }}" {% if item and item.category == cat %}selected{% endif %}>{{ _(cat) }}</option>
                     {% endfor %}
                 </select>
             </label>
         </div>
 
-        <div class="grid grid-cols-3 gap-3">
-            <label class="input w-full">
-                <span class="label">{{ _('Day') }}</span>
-                <input type="number" name="seq" value="{{ item.seq or 1 }}" class="w-full tabular-nums" />
+        <div class="app-form-grid app-form-grid-3">
+            <label class="app-field">
+                <span class="app-label">{{ _('Day') }}</span>
+                <input type="number" name="seq" value="{{ (item.seq if item else none) or 1 }}" class="app-input tabular-nums" />
             </label>
-            <label class="input w-full">
-                <span class="label">{{ _('Order') }}</span>
-                <input type="number" name="order" value="{{ item.order or 1 }}" class="w-full tabular-nums" />
+            <label class="app-field">
+                <span class="app-label">{{ _('Order') }}</span>
+                <input type="number" name="order" value="{{ (item.order if item else none) or 1 }}" class="app-input tabular-nums" />
             </label>
-            <label class="input w-full">
-                <span class="label">{{ _('Sets') }}</span>
-                <input type="number" name="sets" value="{{ item.sets or '' }}" class="w-full tabular-nums" />
+            <label class="app-field">
+                <span class="app-label">{{ _('Sets') }}</span>
+                <input type="number" name="sets" value="{{ (item.sets if item else none) or '' }}" class="app-input tabular-nums" />
             </label>
         </div>
 
-        <div class="grid grid-cols-3 gap-3">
-            <label class="input w-full">
-                <span class="label">{{ _('Reps') }}</span>
-                <input type="number" name="reps" value="{{ item.reps or '' }}" class="w-full tabular-nums" />
+        <div class="app-form-grid app-form-grid-3">
+            <label class="app-field">
+                <span class="app-label">{{ _('Reps') }}</span>
+                <input type="number" name="reps" value="{{ (item.reps if item else none) or '' }}" class="app-input tabular-nums" />
             </label>
-            <label class="input w-full">
-                <span class="label">{{ _('Weight') }}</span>
-                <input type="number" step="0.1" name="weight" value="{{ item.weight or '' }}" class="w-full tabular-nums" />
+            <label class="app-field">
+                <span class="app-label">{{ _('Weight') }}</span>
+                <input type="number" step="0.1" name="weight" value="{{ (item.weight if item else none) or '' }}" class="app-input tabular-nums" />
             </label>
-            <label class="input w-full">
-                <span class="label">{{ _('Rest (s)') }}</span>
-                <input type="number" name="rest_seconds" value="{{ item.rest_seconds or '' }}" class="w-full tabular-nums" />
+            <label class="app-field">
+                <span class="app-label">{{ _('Rest (s)') }}</span>
+                <input type="number" name="rest_seconds" value="{{ (item.rest_seconds if item else none) or '' }}" class="app-input tabular-nums" />
             </label>
         </div>
     {% elif plan_type == 'diet' %}
-        <label class="select w-full">
-            <span class="label">{{ _('Meal') }}</span>
-            <select name="meal_name" class="w-full" required>
+        <label class="app-field">
+            <span class="app-label">{{ _('Meal') }}</span>
+            <select name="meal_name" class="app-select" required>
                 <option value="" {% if not item %}selected{% endif %} disabled>{{ _('Select a meal...') }}</option>
                 {% for category in ['Fasting', 'Breakfast', 'Snack', 'Pre-workout', 'Post-workout', 'Lunch', 'Dinner'] %}
-                    <option value="{{ category }}" {% if item.meal_name == category %}selected{% endif %}>{{ _(category) }}</option>
+                    <option value="{{ category }}" {% if item and item.meal_name == category %}selected{% endif %}>{{ _(category) }}</option>
                 {% endfor %}
             </select>
         </label>
 
-        <label class="input w-full">
-            <span class="label">{{ _('Food name') }}</span>
+        <label class="app-field">
+            <span class="app-label">{{ _('Food name') }}</span>
             <input
                 list="food-options"
                 type="text"
                 name="food_name"
-                value="{{ item.food_name or '' }}"
+                value="{{ item.food_name or '' if item else '' }}"
                 placeholder="{{ _('Food name (select or type)') }}"
-                class="w-full"
+                class="app-input"
                 autocomplete="off"
             />
         </label>
@@ -97,61 +95,59 @@
             {% endfor %}
         </datalist>
 
-        <label class="input w-full">
-            <span class="label">{{ _('Quantity / unit') }}</span>
-            <input type="text" name="quantity" value="{{ item.quantity or '' }}" class="w-full" />
+        <label class="app-field">
+            <span class="app-label">{{ _('Quantity / unit') }}</span>
+            <input type="text" name="quantity" value="{{ item.quantity or '' if item else '' }}" class="app-input" />
         </label>
     {% elif plan_type == 'steroid' %}
-        <label class="input w-full">
-            <span class="label">{{ _('Supplement/medication name') }}</span>
-            <input type="text" name="name" value="{{ item.name or '' }}" class="w-full" />
+        <label class="app-field">
+            <span class="app-label">{{ _('Supplement/medication name') }}</span>
+            <input type="text" name="name" value="{{ item.name or '' if item else '' }}" class="app-input" />
         </label>
-        <div class="grid grid-cols-2 gap-3">
-            <label class="select w-full">
-                <span class="label">{{ _('Type') }}</span>
-                <select name="type" class="w-full">
-                    <option value="supplement" {% if item.type == 'supplement' %}selected{% endif %}>{{ _('Supplement') }}</option>
-                    <option value="steroid" {% if item.type == 'steroid' %}selected{% endif %}>{{ _('Steroid') }}</option>
+        <div class="app-form-grid app-form-grid-2">
+            <label class="app-field">
+                <span class="app-label">{{ _('Type') }}</span>
+                <select name="type" class="app-select">
+                    <option value="supplement" {% if item and item.type == 'supplement' %}selected{% endif %}>{{ _('Supplement') }}</option>
+                    <option value="steroid" {% if item and item.type == 'steroid' %}selected{% endif %}>{{ _('Steroid') }}</option>
                 </select>
             </label>
-            <label class="input w-full">
-                <span class="label">{{ _('Dosage') }}</span>
-                <input type="text" name="dosage" value="{{ item.dosage or '' }}" class="w-full" />
+            <label class="app-field">
+                <span class="app-label">{{ _('Dosage') }}</span>
+                <input type="text" name="dosage" value="{{ item.dosage or '' if item else '' }}" class="app-input" />
             </label>
         </div>
-        <label class="input w-full">
-            <span class="label">{{ _('Timing / frequency') }}</span>
-            <input type="text" name="frequency" value="{{ item.frequency or '' }}" class="w-full" />
+        <label class="app-field">
+            <span class="app-label">{{ _('Timing / frequency') }}</span>
+            <input type="text" name="frequency" value="{{ item.frequency or '' if item else '' }}" class="app-input" />
         </label>
     {% endif %}
 
-    <label class="floating-label">
-        <span>{{ _('Notes') }}</span>
-        <textarea name="notes" class="textarea h-24 w-full" placeholder="{{ _('Notes') }}">{{ item.notes.strip() if item and item.notes else '' }}</textarea>
+    <label class="app-field">
+        <span class="app-label">{{ _('Notes') }}</span>
+        <textarea name="notes" class="app-textarea" placeholder="{{ _('Notes') }}">{{ item.notes.strip() if item and item.notes else '' }}</textarea>
     </label>
 
     <div class="hidden">
         <input type="hidden" name="plan_type" value="{{ plan_type }}" />
-        <input type="hidden" name="plan" value="{{ plan_id }}" />
+        <input type="hidden" name="plan" value="{{ plan_id if plan_id is defined and plan_id else (item.plan if item else '') }}" />
     </div>
 
-    <div class="modal-action mt-2 flex gap-2">
-        <button type="button" class="btn btn-ghost flex-1" onclick="document.getElementById('modal-container').innerHTML = ''">
+    <div class="modal-actions">
+        <button type="button" class="btn-gyme btn-gyme-ghost" data-modal-close>
             {{ _('Cancel') }}
         </button>
         {% if item %}
             <button
                 type="button"
-                class="btn btn-error btn-soft flex-1"
-                hx-get="/items/{{ item.id }}/confirm-delete?plan_type={{ plan_type }}"
-                hx-target="#modal-container"
-                hx-swap="innerHTML"
-                hx-boost="false"
+                class="btn-gyme btn-gyme-danger modal-action-start"
+                data-modal-open="/items/{{ item.id }}/confirm-delete?plan_type={{ plan_type }}"
             >
                 {{ _('Delete') }}
             </button>
         {% endif %}
-        <button type="submit" class="btn btn-primary flex-[2]" hx-disabled-elt="this">
+        <button type="submit" class="btn-gyme btn-gyme-primary is-grow">
+            <span class="app-spinner" aria-hidden="true"></span>
             {{ _('Update') if item else _('Add to list') }}
         </button>
     </div>

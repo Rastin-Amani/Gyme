@@ -11,128 +11,111 @@
         action_icon='plus',
     ) }}
 
-    <details id="trainees-filter-panel" hx-preserve="true" class="collapse collapse-arrow mb-6 border border-base-300 bg-base-100">
-        <summary class="collapse-title flex min-h-12 items-center text-sm font-semibold">{{ _('Search and filter') }}</summary>
-        <div class="collapse-content">
-            <form id="search-filter-form" class="grid grid-cols-1 gap-4 pt-2">
-                <label class="input w-full">
-                    <span class="label">{{ _('Search') }}</span>
-                    <input type="search" id="search-input" name="query" placeholder="{{ _('name, email...') }}" class="w-full"
-                           value="{{ search_query or '' }}"
-                           hx-get="/trainees/search?page=1"
-                           hx-target="#trainees-content"
-                           hx-select="#trainees-content"
-                           hx-swap="outerHTML"
-                           hx-trigger="keyup changed delay:500ms, search"
-                           hx-include="closest form"
-                           hx-sync="closest form:replace" />
+    <details id="trainees-filter-panel" class="app-filter mb-6">
+        <summary class="app-filter-summary">
+            <span class="app-filter-chevron" aria-hidden="true">{{ icon("chevron-left", "size-4 -rotate-90") }}</span>
+            <span>{{ _('Search and filter') }}</span>
+        </summary>
+        <div class="app-filter-body">
+            <form id="search-filter-form" method="get" action="/trainees" class="app-form">
+                <label class="app-field">
+                    <span class="app-label">{{ _('Search') }}</span>
+                    <input
+                        type="search"
+                        id="search-input"
+                        name="query"
+                        placeholder="{{ _('name, email...') }}"
+                        class="app-input"
+                        value="{{ search_query or '' }}"
+                    />
                 </label>
-                <div class="grid gap-4 sm:grid-cols-2">
-                    <label class="select w-full">
-                        <span class="label">{{ _('Gender') }}</span>
-                        <select id="gender-filter" name="gender"
-                                class="w-full"
-                                hx-get="/trainees/search?page=1"
-                                hx-target="#trainees-content"
-                                hx-select="#trainees-content"
-                                hx-swap="outerHTML"
-                                hx-trigger="change"
-                                hx-sync="closest form:replace"
-                                hx-include="closest form">
+                <div class="app-form-grid app-form-grid-2">
+                    <label class="app-field">
+                        <span class="app-label">{{ _('Gender') }}</span>
+                        <select id="gender-filter" name="gender" class="app-select">
                             <option value="" {% if not filter_params.gender %}selected{% endif %}>{{ _('All') }}</option>
                             <option value="male" {% if filter_params.gender == 'male' %}selected{% endif %}>{{ _('Male') }}</option>
                             <option value="female" {% if filter_params.gender == 'female' %}selected{% endif %}>{{ _('Female') }}</option>
                         </select>
                     </label>
-                    <label class="select w-full">
-                        <span class="label">{{ _('Status') }}</span>
-                        <select id="status-filter" name="status" class="w-full"
-                                hx-get="/trainees/search?page=1"
-                                hx-target="#trainees-content"
-                                hx-select="#trainees-content"
-                                hx-swap="outerHTML"
-                                hx-trigger="change"
-                                hx-sync="closest form:replace"
-                                hx-include="closest form">
+                    <label class="app-field">
+                        <span class="app-label">{{ _('Status') }}</span>
+                        <select id="status-filter" name="status" class="app-select">
                             <option value="" {% if not filter_params.status %}selected{% endif %}>{{ _('All') }}</option>
                             <option value="active" {% if filter_params.status == 'active' %}selected{% endif %}>{{ _('Active') }}</option>
                             <option value="inactive" {% if filter_params.status == 'inactive' %}selected{% endif %}>{{ _('Inactive') }}</option>
                         </select>
                     </label>
                 </div>
-                <button type="button" class="btn btn-ghost btn-block mt-1" onclick="clearAllFilters()">
-                    {{ _('Clear filters') }}
-                </button>
+                <div class="app-form-grid app-form-grid-2">
+                    {% with name="min_birthdate", label=_("From"), placeholder=_("From"), value=(filter_params.min_birthdate or '') %}
+                        {% include 'components/datepicker.html' %}
+                    {% endwith %}
+                    {% with name="max_birthdate", label=_("To"), placeholder=_("To"), value=(filter_params.max_birthdate or '') %}
+                        {% include 'components/datepicker.html' %}
+                    {% endwith %}
+                </div>
+                <div class="app-form-actions">
+                    <a href="/trainees" class="btn-gyme btn-gyme-ghost">{{ _('Clear filters') }}</a>
+                    <button type="submit" class="btn-gyme btn-gyme-primary">{{ _('Search') }}</button>
+                </div>
             </form>
         </div>
     </details>
 
     <div id="trainees-table-container">
         {% if trainees and trainees|length > 0 %}
-            <ul class="list overflow-hidden rounded-box border border-base-300 bg-base-100">
+            <div class="app-list">
                 {% for trainee in trainees %}
-                    <li class="list-row items-center gap-3 px-4 py-3 transition-colors hover:bg-base-200/60">
-                        {% set first = (trainee.expand['user'].first_name[0] if trainee.expand and 'user' in trainee.expand and trainee.expand['user'].first_name else '?') %}
-                        <div class="relative shrink-0">
-                            <div class="avatar avatar-placeholder">
-                                <div class="w-10 rounded-full bg-base-200 text-sm font-semibold text-base-content/70">
-                                    <span>{{ first }}</span>
-                                </div>
-                            </div>
-                            <span class="absolute end-0 bottom-0 size-2.5 rounded-full border-2 border-base-100 {% if trainee.status|default('active') == 'active' %}bg-success{% else %}bg-base-content/30{% endif %}"></span>
-                        </div>
-                        <div class="min-w-0">
-                            <span class="block truncate text-sm font-semibold">
+                    {% set first = (trainee.expand['user'].first_name[0] if trainee.expand and 'user' in trainee.expand and trainee.expand['user'].first_name else '?') %}
+                    <a href="/trainees/{{ trainee.id }}" class="app-row app-row-link">
+                        <span class="relative shrink-0">
+                            <span class="app-avatar" aria-hidden="true">{{ first }}</span>
+                            <span class="absolute end-0 bottom-0 size-2.5 rounded-full ring-2 ring-card {% if trainee.status|default('active') == 'active' %}bg-success{% else %}bg-muted-foreground/40{% endif %}"></span>
+                        </span>
+                        <span class="app-row-main">
+                            <span class="app-row-title">
                                 {% if trainee.expand and 'user' in trainee.expand and trainee.expand['user'].first_name %}
                                     {{ trainee.expand['user'].first_name ~ ' ' ~ (trainee.expand['user'].last_name or '') }}
                                 {% else %}-{% endif %}
                             </span>
-                            {% if trainee.expand and 'user' in trainee.expand %}<span class="block truncate text-xs text-base-content/55">{{ trainee.expand['user'].email or '' }}</span>{% endif %}
-                        </div>
-                        <a href="/trainees/{{ trainee.id }}" class="btn btn-ghost btn-square btn-sm ms-auto" aria-label="{{ _('View trainee') }}">
-                            {{ icon("chevron-right", "size-4 text-base-content/40") }}
-                        </a>
-                    </li>
+                            {% if trainee.expand and 'user' in trainee.expand %}<span class="app-row-sub">{{ trainee.expand['user'].email or '' }}</span>{% endif %}
+                        </span>
+                        <span class="app-row-arrow" aria-hidden="true">{{ icon("chevron-right", "size-4") }}</span>
+                    </a>
                 {% endfor %}
-            </ul>
+            </div>
         {% else %}
-            <div class="card border border-dashed border-base-300 bg-base-100">
-                <div class="card-body items-center py-12 text-center">
-                    <p class="text-sm text-base-content/60">
-                        {{ empty_message or _("You haven't added any trainees yet!") }}
-                    </p>
-                    {% if not search_query %}
-                        <a href="/trainees/new" class="btn btn-primary btn-sm mt-3">{{ _('New trainee') }}</a>
-                    {% endif %}
-                </div>
+            <div class="app-empty">
+                <p class="app-empty-text">
+                    {{ empty_message or _("You haven't added any trainees yet!") }}
+                </p>
+                {% if not search_query %}
+                    <a href="/trainees/new" class="btn-gyme btn-gyme-primary btn-gyme-sm mt-2">{{ _('New trainee') }}</a>
+                {% endif %}
             </div>
         {% endif %}
 
         {% if total_pages > 1 %}
-        <nav class="join mt-5 flex justify-center" aria-label="{{ _('Pagination') }}">
+        <nav aria-label="{{ _('Pagination') }}" class="app-pagination-wrap justify-center">
             {% set page_qs = '&query=' ~ (search_query|urlencode if search_query else '') ~ '&gender=' ~ (filter_params.gender|urlencode if filter_params.gender else '') ~ '&status=' ~ (filter_params.status|urlencode if filter_params.status else '') ~ '&min_birthdate=' ~ (filter_params.min_birthdate|urlencode if filter_params.min_birthdate else '') ~ '&max_birthdate=' ~ (filter_params.max_birthdate|urlencode if filter_params.max_birthdate else '') %}
-            <a class="btn btn-sm join-item {% if page <= 1 %}btn-disabled pointer-events-none{% endif %}"
-               {% if page > 1 %}href="/trainees?page={{ page - 1 }}{{ page_qs }}" hx-get="/trainees?page={{ page - 1 }}{{ page_qs }}" hx-target="#trainees-content" hx-select="#trainees-content" hx-swap="outerHTML" hx-push-url="true"{% endif %} aria-label="{{ _('Previous') }}">{{ icon("chevron-left", "size-4") }}</a>
-            <span class="join-item grid place-items-center px-3 text-xs font-medium tabular-nums text-base-content/60">{{ _('Page') }} {{ page }} {{ _('of') }} {{ total_pages }}</span>
-            <a class="btn btn-sm join-item {% if page >= total_pages %}btn-disabled pointer-events-none{% endif %}"
-               {% if page < total_pages %}href="/trainees?page={{ page + 1 }}{{ page_qs }}" hx-get="/trainees?page={{ page + 1 }}{{ page_qs }}" hx-target="#trainees-content" hx-select="#trainees-content" hx-swap="outerHTML" hx-push-url="true"{% endif %} aria-label="{{ _('Next') }}">{{ icon("chevron-right", "size-4") }}</a>
+            {% if page > 1 %}
+                <a href="/trainees?page={{ page - 1 }}{{ page_qs }}" class="app-page-btn" aria-label="{{ _('Previous') }}">
+                    {{ icon("chevron-left", "size-4") }}
+                </a>
+            {% else %}
+                <span class="app-page-btn is-disabled" aria-hidden="true">{{ icon("chevron-left", "size-4") }}</span>
+            {% endif %}
+            <span class="app-page-status">{{ _('Page') }} {{ page }} {{ _('of') }} {{ total_pages }}</span>
+            {% if page < total_pages %}
+                <a href="/trainees?page={{ page + 1 }}{{ page_qs }}" class="app-page-btn" aria-label="{{ _('Next') }}">
+                    {{ icon("chevron-right", "size-4") }}
+                </a>
+            {% else %}
+                <span class="app-page-btn is-disabled" aria-hidden="true">{{ icon("chevron-right", "size-4") }}</span>
+            {% endif %}
         </nav>
         {% endif %}
     </div>
 </div>
 {% endblock %}
-
-{% block body_end %}
-{{ super() }}
-<script>
-    function clearAllFilters() {
-        const q = document.getElementById('search-input');
-        const g = document.getElementById('gender-filter');
-        const s = document.getElementById('status-filter');
-        if (q) q.value = '';
-        if (g) g.value = '';
-        if (s) s.value = '';
-        htmx.ajax('GET', '/trainees', { target: '#trainees-content', swap: 'outerHTML', select: '#trainees-content', push: 'true' });
-    }
-</script>
-{% endblock body_end %}

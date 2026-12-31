@@ -1,95 +1,93 @@
 {% extends "base.html" %}
 {% block content %}
-    <div class="mx-auto flex w-full max-w-[82rem]">
+    {% set current_path = request.url.path if request is defined else '' %}
+    <div class="app-sheet">
         {# ── Desktop sidebar ─────────────────────────────────────────────── #}
-        <aside
-            class="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-e border-base-300 bg-base-200/60 px-3 py-4 lg:flex"
-            aria-label="{{ _('Primary') }}"
-        >
-            <a href="/dashboard" class="flex items-center gap-3 px-2 pb-5">
+        <aside class="app-sidebar" aria-label="{{ _('Primary') }}">
+            <a href="/dashboard" class="app-brand">
                 {% if tenant and tenant.logo %}
                     {% set pb_url = request.state.pb.base_url.rstrip("/") %}
-                    <img
-                        src="{{ pb_url }}/api/files/{{ tenant.collection_id }}/{{ tenant.id }}/{{ tenant.logo }}?thumb=100x100f"
-                        alt=""
-                        class="size-9 rounded-field border border-base-300 object-cover"
-                    />
+                    <span class="app-brand-tile">
+                        <img
+                            src="{{ pb_url }}/api/files/{{ tenant.collection_id }}/{{ tenant.id }}/{{ tenant.logo }}?thumb=100x100f"
+                            alt=""
+                        />
+                    </span>
                 {% else %}
-                    <span class="grid size-9 place-items-center rounded-field bg-primary text-sm font-bold text-primary-content" aria-hidden="true">
+                    <span class="app-brand-tile" aria-hidden="true">
                         {{ tenant.name[:1] if tenant else "G" }}
                     </span>
                 {% endif %}
                 <span class="min-w-0">
-                    <span class="block truncate text-sm font-semibold tracking-tight">
-                        {{ tenant.name if tenant else _('Gym') }}
-                    </span>
-                    <span class="block text-xs text-base-content/50">Gyme</span>
+                    <span class="app-brand-name">{{ tenant.name if tenant else _('Gym') }}</span>
+                    <span class="app-brand-meta">Gyme</span>
                 </span>
             </a>
 
-            <ul class="menu menu-md w-full gap-0.5 p-0">
+            <nav class="app-nav" aria-label="{{ _('Primary') }}">
                 {% if user and user.role in ['coach', 'owner'] %}
-                    <li>
-                        <a href="/dashboard" hx-get="/dashboard" hx-target="#page-content" hx-select="#page-content" hx-swap="innerHTML show:window:top" hx-push-url="true">
-                            {{ icon("dashboard", "size-5 opacity-70") }}
-                            {{ _('Dashboard') }}
+                    <a href="/dashboard" class="app-nav-link" {% if current_path == '/dashboard' %}aria-current="page"{% endif %}>
+                        <span class="app-nav-icon">{{ icon("dashboard", "size-[1.15rem]") }}</span>
+                        <span>{{ _('Dashboard') }}</span>
+                    </a>
+                    <a href="/plans" class="app-nav-link" {% if current_path == '/plans' or current_path.startswith('/plans/') or current_path == '/templates' %}aria-current="page"{% endif %}>
+                        <span class="app-nav-icon">{{ icon("plans", "size-[1.15rem]") }}</span>
+                        <span>{{ _('Plans') }}</span>
+                    </a>
+                    <a href="/trainees" class="app-nav-link" {% if current_path == '/trainees' or current_path.startswith('/trainees/') or current_path.startswith('/coaches') or current_path.startswith('/progress-log') or current_path.startswith('/items') %}aria-current="page"{% endif %}>
+                        <span class="app-nav-icon">{{ icon("users", "size-[1.15rem]") }}</span>
+                        <span>{{ _('Trainees') }}</span>
+                    </a>
+                    <a href="/profile" class="app-nav-link" {% if current_path == '/profile' or current_path == '/change-password' %}aria-current="page"{% endif %}>
+                        <span class="app-nav-icon">{{ icon("profile", "size-[1.15rem]") }}</span>
+                        <span>{{ _('Profile') }}</span>
+                    </a>
+                    {% if managed_cloud and user.role == 'owner' %}
+                        <a href="{{ cloud_billing_url }}" class="app-nav-link" rel="noopener">
+                            <span class="app-nav-icon">{{ icon("tag", "size-[1.15rem]") }}</span>
+                            <span>{{ _('Manage subscription') }}</span>
                         </a>
-                    </li>
-                    <li>
-                        <a href="/plans" hx-get="/plans" hx-target="#page-content" hx-select="#page-content" hx-swap="innerHTML show:window:top" hx-push-url="true">
-                            {{ icon("plans", "size-5 opacity-70") }}
-                            {{ _('Plans') }}
-                        </a>
-                    </li>
-                    <li>
-                        <a href="/trainees" hx-get="/trainees" hx-target="#page-content" hx-select="#page-content" hx-swap="innerHTML show:window:top" hx-push-url="true">
-                            {{ icon("users", "size-5 opacity-70") }}
-                            {{ _('Trainees') }}
-                        </a>
-                    </li>
-                    <li>
-                        <a href="/profile" hx-get="/profile" hx-target="#page-content" hx-select="#page-content" hx-swap="innerHTML show:window:top" hx-push-url="true">
-                            {{ icon("profile", "size-5 opacity-70") }}
-                            {{ _('Profile') }}
-                        </a>
-                    </li>
+                    {% endif %}
                 {% elif user and user.role == 'trainee' %}
-                    <li>
-                        <a href="/user/dashboard" hx-get="/user/dashboard" hx-target="#page-content" hx-select="#page-content" hx-swap="innerHTML show:window:top" hx-push-url="true">
-                            {{ icon("today", "size-5 opacity-70") }}
-                            {{ _('Today') }}
-                        </a>
-                    </li>
-                    <li>
-                        <a href="/user/plans" hx-get="/user/plans" hx-target="#page-content" hx-select="#page-content" hx-swap="innerHTML show:window:top" hx-push-url="true">
-                            {{ icon("plans", "size-5 opacity-70") }}
-                            {{ _('Plans') }}
-                        </a>
-                    </li>
-                    <li>
-                        <a href="/user/profile" hx-get="/user/profile" hx-target="#page-content" hx-select="#page-content" hx-swap="innerHTML show:window:top" hx-push-url="true">
-                            {{ icon("profile", "size-5 opacity-70") }}
-                            {{ _('Profile') }}
-                        </a>
-                    </li>
+                    <a href="/user/dashboard" class="app-nav-link" {% if current_path == '/user/dashboard' %}aria-current="page"{% endif %}>
+                        <span class="app-nav-icon">{{ icon("today", "size-[1.15rem]") }}</span>
+                        <span>{{ _('Today') }}</span>
+                    </a>
+                    <a href="/user/plans" class="app-nav-link" {% if current_path == '/user/plans' or current_path.startswith('/user/plans/') %}aria-current="page"{% endif %}>
+                        <span class="app-nav-icon">{{ icon("plans", "size-[1.15rem]") }}</span>
+                        <span>{{ _('Plans') }}</span>
+                    </a>
+                    <a href="/user/profile" class="app-nav-link" {% if current_path == '/user/profile' %}aria-current="page"{% endif %}>
+                        <span class="app-nav-icon">{{ icon("profile", "size-[1.15rem]") }}</span>
+                        <span>{{ _('Profile') }}</span>
+                    </a>
                 {% endif %}
-            </ul>
+            </nav>
 
-            <div class="mt-auto flex items-center justify-between gap-2 border-t border-base-300/80 pt-3">
-                {% with up = true %}{% include "components/locale_switcher.html" %}{% endwith %}
-                <span class="truncate pe-1 text-xs font-medium text-base-content/50">
-                    {{ user.first_name if user else '' }}
-                </span>
+            <div class="app-sidebar-foot">
+                {% if user %}
+                    <div class="app-user-chip">
+                        <span class="app-avatar" aria-hidden="true">{{ user.first_name[:1] if user.first_name else '?' }}</span>
+                        <span class="min-w-0 flex-1">
+                            <span class="block truncate text-xs font-semibold text-foreground">{{ user.first_name }} {{ user.last_name or '' }}</span>
+                            <span class="block truncate font-mono text-[0.6rem] uppercase tracking-[0.1em] text-muted-foreground">{{ user.role }}</span>
+                        </span>
+                        {% with up = true %}{% include "components/locale_switcher.html" %}{% endwith %}
+                    </div>
+                {% else %}
+                    <div class="flex justify-end">
+                        {% with up = true %}{% include "components/locale_switcher.html" %}{% endwith %}
+                    </div>
+                {% endif %}
             </div>
         </aside>
 
         {# ── Content column ──────────────────────────────────────────────── #}
-        <div class="flex min-h-dvh min-w-0 flex-1 flex-col bg-base-100">
-            <header
-                class="navbar sticky top-0 z-30 min-h-14 gap-1 border-b border-base-300/80 bg-base-100/80 px-2 backdrop-blur-xl backdrop-saturate-150 sm:px-4"
-            >
+        <div class="app-col">
+            <header class="app-header">
                 <button
-                    class="btn btn-ghost btn-square btn-sm lg:hidden"
+                    type="button"
+                    class="app-header-back"
                     aria-label="{{ _('Back to previous page') }}"
                     onclick="history.back()"
                 >
@@ -97,120 +95,77 @@
                 </button>
 
                 <div class="min-w-0 flex-1 px-1">
-                    <p class="truncate text-sm font-semibold tracking-tight" id="header-title">{{ title }}</p>
+                    <p class="app-header-title" id="header-title">{{ title }}</p>
+                    <span class="app-header-sub">{{ tenant.name if tenant else _('Gym') }}</span>
                 </div>
 
-                <div class="flex items-center gap-1">
+                <div class="app-header-tools">
                     {% with up = false %}{% include "components/locale_switcher.html" %}{% endwith %}
-                    <span class="hidden max-w-40 truncate rounded-selector bg-base-200 px-2.5 py-1 text-xs font-semibold text-base-content/70 sm:inline-block">
+                    <span class="app-tenant-pill">
                         {{ tenant.name if tenant else _('Gym') }}
                     </span>
 
                     <a
                         href="/logout"
-                        hx-boost="false"
-                        class="btn btn-ghost btn-circle btn-sm"
+                        class="app-icon-btn"
                         aria-label="{{ _('Log out') }}"
                         title="{{ _('Log out') }}"
                     >
-                        {{ icon("logout", "size-5") }}
+                        {{ icon("logout", "size-[1.15rem]") }}
                     </a>
 
                     {% if tenant and tenant.logo %}
                         {% set pb_url = request.state.pb.base_url.rstrip("/") %}
-                        <div class="avatar">
-                            <div class="size-8 rounded-selector border border-base-300">
-                                <img
-                                    src="{{ pb_url }}/api/files/{{ tenant.collection_id }}/{{ tenant.id }}/{{ tenant.logo }}?thumb=100x100f"
-                                    alt="{{ tenant.name }}"
-                                    class="object-cover"
-                                />
-                            </div>
-                        </div>
+                        <span class="app-avatar app-avatar-sm">
+                            <img
+                                src="{{ pb_url }}/api/files/{{ tenant.collection_id }}/{{ tenant.id }}/{{ tenant.logo }}?thumb=100x100f"
+                                alt="{{ tenant.name }}"
+                            />
+                        </span>
+                    {% elif user %}
+                        <span class="app-avatar app-avatar-sm" aria-hidden="true">{{ user.first_name[:1] if user.first_name else '?' }}</span>
                     {% endif %}
                 </div>
             </header>
 
-            <main
-                id="page-content"
-                class="mx-auto w-full max-w-3xl flex-1 px-4 pb-28 pt-6 sm:px-6 lg:px-8 lg:pb-14"
-            >{% block dashboard_content %}{% endblock %}</main>
+            <main id="page-content" class="app-main max-w-3xl">{% block dashboard_content %}{% endblock %}</main>
         </div>
     </div>
 
     {% if user %}
         {# ── Mobile dock ─────────────────────────────────────────────────── #}
-        <nav id="bottom-dock" class="dock dock-sm z-40 border-t border-base-300 bg-base-100/90 backdrop-blur-xl lg:hidden" aria-label="{{ _('Primary') }}">
+        <nav id="bottom-dock" class="app-dock" aria-label="{{ _('Primary') }}">
             {% if user.role in ['coach', 'owner'] %}
-                <a href="/dashboard" hx-get="/dashboard" hx-target="#page-content" hx-select="#page-content" hx-swap="innerHTML show:window:top" hx-push-url="true">
+                <a href="/dashboard" class="app-dock-link" {% if current_path == '/dashboard' %}aria-current="page"{% endif %}>
                     {{ icon("dashboard", "size-5") }}
-                    <span class="dock-label">{{ _('Dashboard') }}</span>
+                    <span class="app-dock-label">{{ _('Dashboard') }}</span>
                 </a>
-                <a href="/plans" hx-get="/plans" hx-target="#page-content" hx-select="#page-content" hx-swap="innerHTML show:window:top" hx-push-url="true">
+                <a href="/plans" class="app-dock-link" {% if current_path == '/plans' or current_path.startswith('/plans/') or current_path == '/templates' %}aria-current="page"{% endif %}>
                     {{ icon("plans", "size-5") }}
-                    <span class="dock-label">{{ _('Plans') }}</span>
+                    <span class="app-dock-label">{{ _('Plans') }}</span>
                 </a>
-                <a href="/trainees" hx-get="/trainees" hx-target="#page-content" hx-select="#page-content" hx-swap="innerHTML show:window:top" hx-push-url="true">
+                <a href="/trainees" class="app-dock-link" {% if current_path == '/trainees' or current_path.startswith('/trainees/') or current_path.startswith('/coaches') or current_path.startswith('/progress-log') or current_path.startswith('/items') %}aria-current="page"{% endif %}>
                     {{ icon("users", "size-5") }}
-                    <span class="dock-label">{{ _('Trainees') }}</span>
+                    <span class="app-dock-label">{{ _('Trainees') }}</span>
                 </a>
-                <a href="/profile" hx-get="/profile" hx-target="#page-content" hx-select="#page-content" hx-swap="innerHTML show:window:top" hx-push-url="true">
+                <a href="/profile" class="app-dock-link" {% if current_path == '/profile' or current_path == '/change-password' %}aria-current="page"{% endif %}>
                     {{ icon("profile", "size-5") }}
-                    <span class="dock-label">{{ _('Profile') }}</span>
+                    <span class="app-dock-label">{{ _('Profile') }}</span>
                 </a>
             {% elif user.role == 'trainee' %}
-                <a href="/user/dashboard" hx-get="/user/dashboard" hx-target="#page-content" hx-select="#page-content" hx-swap="innerHTML show:window:top" hx-push-url="true">
+                <a href="/user/dashboard" class="app-dock-link" {% if current_path == '/user/dashboard' %}aria-current="page"{% endif %}>
                     {{ icon("today", "size-5") }}
-                    <span class="dock-label">{{ _('Today') }}</span>
+                    <span class="app-dock-label">{{ _('Today') }}</span>
                 </a>
-                <a href="/user/plans" hx-get="/user/plans" hx-target="#page-content" hx-select="#page-content" hx-swap="innerHTML show:window:top" hx-push-url="true">
+                <a href="/user/plans" class="app-dock-link" {% if current_path == '/user/plans' or current_path.startswith('/user/plans/') %}aria-current="page"{% endif %}>
                     {{ icon("plans", "size-5") }}
-                    <span class="dock-label">{{ _('Plans') }}</span>
+                    <span class="app-dock-label">{{ _('Plans') }}</span>
                 </a>
-                <a href="/user/profile" hx-get="/user/profile" hx-target="#page-content" hx-select="#page-content" hx-swap="innerHTML show:window:top" hx-push-url="true">
+                <a href="/user/profile" class="app-dock-link" {% if current_path == '/user/profile' %}aria-current="page"{% endif %}>
                     {{ icon("profile", "size-5") }}
-                    <span class="dock-label">{{ _('Profile') }}</span>
+                    <span class="app-dock-label">{{ _('Profile') }}</span>
                 </a>
             {% endif %}
         </nav>
-
-        <script>
-            (function () {
-                function isActive(href, path) {
-                    if (href === '/dashboard' || href === '/user/dashboard') return path === href;
-                    return path === href || path.startsWith(href + '/');
-                }
-                function setActiveDock() {
-                    var path = window.location.pathname;
-                    document.querySelectorAll('#bottom-dock a, aside .menu a').forEach(function (link) {
-                        var href = link.getAttribute('href');
-                        if (!href) return;
-                        var inDock = !!link.closest('#bottom-dock');
-                        if (isActive(href, path)) {
-                            link.classList.add('menu-active');
-                            link.setAttribute('aria-current', 'page');
-                            if (inDock) {
-                                link.classList.add('bg-primary', 'text-primary-content', 'rounded-field');
-                            }
-                        } else {
-                            link.classList.remove('menu-active', 'dock-active');
-                            link.removeAttribute('aria-current');
-                            if (inDock) {
-                                link.classList.remove('bg-primary', 'text-primary-content', 'rounded-field');
-                            }
-                        }
-                    });
-                    // Sync header title from partial content (persistent shell)
-                    var titled = document.querySelector('#page-content [data-page-title]');
-                    var headerTitle = document.getElementById('header-title');
-                    if (titled && headerTitle) headerTitle.textContent = titled.dataset.pageTitle;
-                }
-                window.__gymeSetActiveDock = setActiveDock;
-                setActiveDock();
-                document.addEventListener('htmx:afterSettle', setActiveDock);
-                document.addEventListener('htmx:afterSwap', setActiveDock);
-                document.addEventListener('htmx:pushedIntoHistory', setActiveDock);
-            })();
-        </script>
     {% endif %}
 {% endblock %}

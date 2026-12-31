@@ -1,8 +1,8 @@
 from fastapi import APIRouter, Request, Form
-from fastapi.responses import RedirectResponse, HTMLResponse
+from fastapi.responses import RedirectResponse
 from ..templates import templates
 from app.services.auth import login_user, update_user_password
-from app.utils import hx_toast, hx_toast_now
+from app.utils import flash_redirect, set_flash_cookie
 from app.security import set_auth_cookie, clear_auth_cookie, validate_email
 from app.i18n import _
 import time
@@ -35,7 +35,6 @@ def _login_error(request: Request, tenant, message: str, status_code: int = 200)
         request=request,
         name="pages/auth/login.html",
         context={"title": _("Log in"), "tenant": tenant, "error": message},
-        headers=hx_toast(message, "error"),
         status_code=status_code,
     )
 
@@ -73,8 +72,6 @@ def logout(request: Request):
     # Build redirect response and clear cookie hardened
     resp = RedirectResponse(url="/login", status_code=303)
     clear_auth_cookie(resp)
-    # Also instruct HTMX clients
-    resp.headers["HX-Redirect"] = "/login"
     return resp
 
 
@@ -157,25 +154,27 @@ def handle_change_password(
     tenant = getattr(request.state, "tenant", None)
 
     if not user or not pb:
-        headers = hx_toast_now(_("You are not logged in!"), "error")
-        headers["HX-Redirect"] = "/login"
-        return HTMLResponse(content="", headers=headers)
+        return flash_redirect("/login", _("You are not logged in!"), "error")
 
     if new_password != confirm_password:
-        headers = hx_toast_now(_("New password and its confirmation do not match."), "warning")
-        return HTMLResponse(content="", headers=headers, status_code=400)
+        return flash_redirect(
+            "/change-password",
+            _("New password and its confirmation do not match."),
+            "warning",
+        )
 
     if len(new_password) < 8:
-        headers = hx_toast_now(_("Password must be at least 8 characters."), "warning")
-        return HTMLResponse(content="", headers=headers, status_code=400)
+        return flash_redirect(
+            "/change-password", _("Password must be at least 8 characters."), "warning"
+        )
     if len(new_password) > 72:
-        headers = hx_toast_now(_("Password is too long"), "warning")
-        return HTMLResponse(content="", headers=headers, status_code=400)
+        return flash_redirect("/change-password", _("Password is too long"), "warning")
     # Password complexity: at least one upper/lower/digit optional but enforce not common
     # Prevent reusing same as old is handled by PB; also prevent identity reuse
     if new_password.lower() in str(getattr(user, "email", "")).lower():
-        headers = hx_toast_now(_("Password must not be similar to the email"), "warning")
-        return HTMLResponse(content="", headers=headers, status_code=400)
+        return flash_redirect(
+            "/change-password", _("Password must not be similar to the email"), "warning"
+        )
 
     collection_name = getattr(user, "collectionName", "users")
 
@@ -190,27 +189,22 @@ def handle_change_password(
     )
 
     if not result.get("ok"):
-        headers = hx_toast(result.get("error"), "error")
-        return HTMLResponse(content="", headers=headers)
+        return flash_redirect(
+            "/change-password", result.get("error") or _("Error updating information."), "error"
+        )
 
     # 🟢 2. Seamlessly re-authenticate with the NEW password to get a fresh token
-    # Note: Ensure user.email (or username) is available on the user model
     identity = getattr(user, "email", "")
     login_result = login_user(identity, new_password, tenant.id)
 
-    # 3. Setup Success Response & Redirect
-    headers = hx_toast(_("Password changed successfully! 🔒"), "success")
+    # 3. Success: fresh auth cookie + flash toast + redirect
     target_url = "/user/dashboard" if getattr(user, "role", None) == "trainee" else "/dashboard"
-    headers["HX-Redirect"] = target_url
+    if not login_result.get("ok"):
+        resp = flash_redirect("/login", _("You are not logged in!"), "error")
+        clear_auth_cookie(resp)
+        return resp
 
-    response = HTMLResponse(content="", headers=headers)
-
-    # 🟢 4. Inject the new cookie so they don't get kicked out!
-    if login_result.get("ok"):
-        set_auth_cookie(response, login_result["token"], request)
-    else:
-        # If re-auth fails, clear stale cookie and force login
-        clear_auth_cookie(response)
-        headers["HX-Redirect"] = "/login"
-
+    response = RedirectResponse(url=target_url, status_code=303)
+    set_auth_cookie(response, login_result["token"], request)
+    set_flash_cookie(response, _("Password changed successfully! 🔒"), "success")
     return response

@@ -3,126 +3,71 @@
 {% block modal_title %}{{ _('Edit assessment') }}{% endblock %}
 
 {% block modal_body %}
-    <form
-        hx-post="/progress-log/{{ log.id }}"
-        enctype="multipart/form-data"
-        class="flex flex-col gap-4"
-        hx-swap="none"
-        hx-on:htmx:after-request="if(event.detail.successful) {
-                    document.getElementById('item-modal').remove();
-                }"
-    >
-        <input type="hidden" name="bmi" id="input_bmi" value="{{ log.bmi }}" />
-        <input type="hidden" name="bfp" id="input_bfp" value="{{ log.bfp }}" />
-        <input type="hidden" name="bmr" id="input_bmr" value="{{ log.bmr }}" />
-        <input type="hidden" name="tdee" id="input_tdee" value="{{ log.tdee }}" />
-        <input type="hidden" name="lbm" id="input_lbm" value="{{ log.lbm }}" />
-        <input type="hidden" name="whr" id="input_whr" value="{{ log.whr }}" />
-
-        <div class="grid grid-cols-2 gap-3">
-            <label class="input w-full">
-                <span class="label">{{ _('Height') }}</span>
-                <input type="number" id="val_height" name="height" value="{{ log.height }}" class="w-full calc-trigger tabular-nums" required />
-            </label>
-            <label class="input w-full">
-                <span class="label">{{ _('Weight') }}</span>
-                <input type="number" step="0.1" id="val_weight" name="weight" value="{{ log.weight }}" class="w-full calc-trigger tabular-nums" required />
-            </label>
-            <label class="input w-full">
-                <span class="label">{{ _('Chest') }}</span>
-                <input type="number" step="0.1" name="chest" value="{{ log.chest or '' }}" class="w-full calc-trigger tabular-nums" />
-            </label>
-            <label class="input w-full">
-                <span class="label">{{ _('Waist') }}</span>
-                <input type="number" step="0.1" id="val_waist" name="waist" value="{{ log.waist or '' }}" class="w-full calc-trigger tabular-nums" />
-            </label>
-            <label class="input w-full">
-                <span class="label">{{ _('Hips') }}</span>
-                <input type="number" step="0.1" id="val_hip" name="hip" value="{{ log.hip or '' }}" class="w-full calc-trigger tabular-nums" />
-            </label>
-            <label class="input w-full">
-                <span class="label">{{ _('Arms') }}</span>
-                <input type="number" step="0.1" name="arms" value="{{ log.arms or '' }}" class="w-full calc-trigger tabular-nums" />
-            </label>
-        </div>
-
-        <label class="select w-full">
-            <span class="label">{{ _('Activity level') }}</span>
-            <select id="val_activity" class="w-full calc-trigger">
-                <option value="1.2">{{ _('Sedentary') }}</option>
-                <option value="1.375">{{ _('Light') }}</option>
-                <option value="1.55" selected>{{ _('Moderate') }}</option>
-                <option value="1.725">{{ _('Active') }}</option>
-                <option value="1.9">{{ _('Very active') }}</option>
-            </select>
-        </label>
-
-        <label class="floating-label">
-            <span>{{ _('Notes') }}</span>
-            <textarea name="notes" class="textarea h-24 w-full">{{ log.notes }}</textarea>
-        </label>
-
-        <div class="modal-action mt-2 flex gap-2">
-            <button
-                type="button"
-                class="btn btn-ghost flex-1"
-                hx-on:click="document.getElementById('item-modal').remove()"
-            >
-                {{ _('Cancel') }}
-            </button>
-            <button type="submit" class="btn btn-primary flex-[2]" hx-disabled-elt="this">
-                {{ _('Save changes') }}
-            </button>
-        </div>
-    </form>
-
-    <script>
-        // Re-calculate to sync hidden metric fields from pre-filled values
-        const gender = '{{ trainee.gender }}';
-        const birthdateStr = '{{ trainee.birthdate or "" }}';
-        let age = 25;
-        if (birthdateStr && birthdateStr.trim() !== '' && birthdateStr !== 'None') {
-            age = new Date().getFullYear() - new Date(birthdateStr).getFullYear();
-        }
-
-        function calculateMetrics() {
-            const weight = parseFloat(document.getElementById('val_weight').value);
-            const heightCm = parseFloat(document.getElementById('val_height').value);
-            const waist = parseFloat(document.getElementById('val_waist').value);
-            const hip = parseFloat(document.getElementById('val_hip').value);
-            const activity = parseFloat(document.getElementById('val_activity').value);
-            if (!weight || !heightCm) return;
-
-            const heightM = heightCm / 100;
-            const bmi = parseFloat((weight / (heightM * heightM)).toFixed(1));
-
-            let bmr =
-                gender === 'male'
-                    ? 10 * weight + 6.25 * heightCm - 5 * age + 5
-                    : 10 * weight + 6.25 * heightCm - 5 * age - 161;
-            let tdee = bmr * activity;
-            let bfp = Math.max(
-                parseFloat(
-                    (1.2 * bmi + 0.23 * age - (gender === 'male' ? 10.8 : 0) - 5.4).toFixed(1)
-                ),
-                0
-            );
-            let lbm = weight - weight * (bfp / 100);
-            let whr = waist && hip ? parseFloat((waist / hip).toFixed(2)) : 0;
-
-            document.getElementById('input_bmi').value = bmi;
-            document.getElementById('input_bfp').value = bfp;
-            document.getElementById('input_bmr').value = Math.round(bmr);
-            document.getElementById('input_tdee').value = Math.round(tdee);
-            document.getElementById('input_lbm').value = parseFloat(lbm.toFixed(1));
-            document.getElementById('input_whr').value = whr;
-        }
-
-        document
-            .querySelectorAll('.calc-trigger')
-            .forEach((el) => el.addEventListener('input', calculateMetrics));
-
-        // 🟢 Run on open to initialize hidden fields from pre-filled values
-        calculateMetrics();
-    </script>
+    {% set activity_options = [
+        {"value": "1.2", "label": _("Sedentary (desk job)")},
+        {"value": "1.375", "label": _("Light (1-3 days of exercise)")},
+        {"value": "1.55", "label": _("Moderate (3-5 days of exercise)")},
+        {"value": "1.725", "label": _("Intense (6-7 days of exercise)")},
+        {"value": "1.9", "label": _("Very intense (professional athlete)")},
+    ] %}
+    {% set form_labels = {
+        "height": _("Height"),
+        "weight": _("Weight"),
+        "chest": _("Chest"),
+        "waist": _("Waist"),
+        "hips": _("Hips"),
+        "arms": _("Arms"),
+        "activityLevel": _("Activity level"),
+        "notes": _("Notes"),
+        "notesPlaceholder": _("Notes"),
+        "photos": _("Progress photos (optional)"),
+        "photosHint": _("JPEG, PNG, WebP or GIF, up to 5 photos and 5MB each."),
+        "save": _("Save changes"),
+        "kg": _("KG"),
+        "kcalDay": _("Kcal / Day"),
+        "bmi": _("Body mass index (BMI)"),
+        "bfp": _("Body fat percentage (BFP)"),
+        "lbm": _("Lean body mass (LBM)"),
+        "fatMass": _("Fat mass"),
+        "bmr": _("Metabolism (BMR)"),
+        "tdee": _("Maintenance calories (TDEE)"),
+        "underweight": _("Underweight"),
+        "normal": _("Normal"),
+        "overweight": _("Overweight"),
+        "obesity": _("Obesity"),
+        "essentialFat": _("Essential fat"),
+        "athletic": _("Athletic"),
+        "fit": _("Fit"),
+        "acceptable": _("Acceptable"),
+        "removePhoto": _("Remove"),
+        "remove": _("Remove"),
+        "maxFiles": _("Maximum {0} files allowed ({1} selected)"),
+        "onlyTypes": _("Only JPEG, PNG, WebP, GIF are allowed"),
+        "fileTooLarge": _("Each file must be at most 5MB ({0} {1}MB)"),
+        "activityOptions": activity_options,
+        "statusPrefix": _("Status"),
+    } %}
+    {% set log_props = {
+        "action": "/progress-log/" ~ log.id,
+        "gender": trainee.gender or "male",
+        "birthdate": trainee.birthdate or "",
+        "withPhotos": false,
+        "saveLabel": _("Save changes"),
+        "labels": form_labels,
+        "initial": {
+            "height": log.height or "",
+            "weight": log.weight or "",
+            "chest": log.chest or "",
+            "waist": log.waist or "",
+            "hip": log.hip or "",
+            "arms": log.arms or "",
+            "notes": log.notes or "",
+        },
+    } %}
+    <div data-island="progress-log-form" data-props='{{ log_props | tojson }}'></div>
+    <div class="modal-actions">
+        <button type="button" class="btn-gyme btn-gyme-ghost" data-modal-close>
+            {{ _('Cancel') }}
+        </button>
+    </div>
 {% endblock %}

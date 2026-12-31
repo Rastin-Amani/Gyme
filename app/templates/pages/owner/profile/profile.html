@@ -9,48 +9,63 @@
             action_label=_('Change password'),
         ) }}
 
-        <div class="card border border-base-300 bg-base-100">
-            <ul class="list">
-                <li class="list-row items-center">
-                    <span class="text-sm text-base-content/60">{{ _('Status') }}</span>
-                    <span class="badge badge-soft badge-success badge-sm ms-auto">{{ _('Active') }}</span>
-                </li>
-                <li class="list-row items-center">
-                    <span class="text-sm text-base-content/60">{{ _('Account created') }}</span>
-                    <span class="ms-auto text-sm font-medium">{{ tenant.created | jalali_date or '-' }}</span>
-                </li>
-                <li class="list-row items-center">
-                    <span class="text-sm text-base-content/60">{{ _('Last updated') }}</span>
-                    <span class="ms-auto text-sm font-medium">{{ tenant.updated | jalali_date }}</span>
-                </li>
-            </ul>
+        <div class="app-card">
+            <div class="app-info-row">
+                <span class="app-info-label">{{ _('Status') }}</span>
+                <span class="app-info-value">
+                    <span class="app-badge app-badge-sm app-badge-success">{{ _('Active') }}</span>
+                </span>
+            </div>
+            <div class="app-info-row">
+                <span class="app-info-label">{{ _('Account created') }}</span>
+                <span class="app-info-value">{{ tenant.created | jalali_date or '-' }}</span>
+            </div>
+            <div class="app-info-row">
+                <span class="app-info-label">{{ _('Last updated') }}</span>
+                <span class="app-info-value">{{ tenant.updated | jalali_date }}</span>
+            </div>
         </div>
 
         {% if user.role == 'owner' %}
             {{ section_title(_('App information and settings')) }}
-            <div class="card border border-base-300 bg-base-100">
-                <ul class="list">
-                    <li class="list-row items-center">
-                        <span class="text-sm text-base-content/60">{{ _('Domain') }}</span>
-                        <span class="ms-auto truncate text-sm font-medium">{{ tenant.domain }}</span>
-                    </li>
-                    <li class="list-row items-center">
-                        <span class="text-sm text-base-content/60">{{ _('Theme') }}</span>
-                        <span class="ms-auto text-sm font-medium">{{ tenant.theme or '-' }}</span>
-                    </li>
-                </ul>
+            <div class="app-card">
+                <div class="app-info-row">
+                    <span class="app-info-label">{{ _('Domain') }}</span>
+                    <span class="app-info-value">{{ tenant.domain }}</span>
+                </div>
+                <div class="app-info-row">
+                    <span class="app-info-label">{{ _('Theme') }}</span>
+                    <span class="app-info-value">{{ tenant.theme or '-' }}</span>
+                </div>
             </div>
 
             {{ section_title(_('Management')) }}
-            <div class="card border border-base-300 bg-base-100">
-                <div class="card-body flex-row items-center justify-between gap-3 p-4">
+            <div class="app-card">
+                <div class="app-card-body flex-row items-center justify-between gap-3">
                     <div class="min-w-0">
-                        <h3 class="text-sm font-semibold">{{ _('Coaches') }}</h3>
-                        <p class="text-sm text-base-content/60">{{ _("Manage your gym's coaches") }}</p>
+                        <h3 class="app-card-title">{{ _('Coaches') }}</h3>
+                        <p class="app-card-sub">{{ _("Manage your gym's coaches") }}</p>
                     </div>
-                    <a href="/coaches" class="btn btn-primary btn-sm shrink-0">{{ _('View') }}</a>
+                    <a href="/coaches" class="btn-gyme btn-gyme-primary btn-gyme-sm shrink-0">{{ _('View') }}</a>
                 </div>
             </div>
+
+            {% if managed_cloud %}
+                {{ section_title(_('Subscription')) }}
+                <div class="app-card">
+                    <div class="app-card-body flex-row items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <h3 class="app-card-title">{{ _('Plan and billing') }}</h3>
+                            <p class="app-card-sub">
+                                {{ tenant.plan_id|default('-', true)|title }} · {{ tenant.status|default('-', true)|replace('_', ' ')|title }}
+                            </p>
+                        </div>
+                        <a href="{{ cloud_billing_url }}" rel="noopener" class="btn-gyme btn-gyme-outline btn-gyme-sm shrink-0">
+                            {{ _('Manage subscription') }}
+                        </a>
+                    </div>
+                </div>
+            {% endif %}
         {% endif %}
     </div>
 {% endblock %}

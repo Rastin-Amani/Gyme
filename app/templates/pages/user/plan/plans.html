@@ -4,17 +4,16 @@
 {% block title %}{{ title }}{% endblock %}
 
 {% block dashboard_content %}
-    <div data-page-title="{{ title }}">
+    <div class="app-page" data-page-title="{{ title }}">
         {{ page_header(_('My plans'), _('View and track the plans your coach created for you')) }}
 
-        {# Safely extract the list depending on if your service uses get_list() or get_full_list() #}
         {% set plan_list = plans.items if plans.items is defined else plans %}
 
         {% if plan_list and plan_list | length > 0 %}
-            <ul class="list overflow-hidden rounded-box border border-base-300 bg-base-100">
+            <div class="app-list">
                 {% for plan in plan_list %}
-                    <li class="list-row items-center gap-3 px-4 py-4 transition-colors hover:bg-base-200/60">
-                        <span class="grid size-10 shrink-0 place-items-center rounded-full bg-base-200 text-base-content/60" aria-hidden="true">
+                    <a href="/user/plans/{{ plan.id }}" class="app-row app-row-link">
+                        <span class="app-row-icon" aria-hidden="true">
                             {% if plan.type == 'training' %}
                                 {{ icon("dumbbell", "size-5") }}
                             {% elif plan.type == 'diet' %}
@@ -26,9 +25,9 @@
                             {% endif %}
                         </span>
 
-                        <div class="min-w-0">
-                            <div class="flex flex-wrap items-center gap-2">
-                                <span class="truncate text-sm font-semibold">
+                        <span class="app-row-main">
+                            <span class="flex flex-wrap items-center gap-2">
+                                <span class="app-row-title">
                                     {% if plan.type == 'training' %}
                                         {{ _('Training plan') }}
                                     {% elif plan.type == 'diet' %}
@@ -41,47 +40,45 @@
                                 </span>
 
                                 {% if plan.status == 'active' %}
-                                    <span class="badge badge-soft badge-success badge-sm">{{ _('Active') }}</span>
+                                    <span class="app-badge app-badge-sm app-badge-success">{{ _('Active') }}</span>
                                 {% elif plan.status == 'draft' %}
-                                    <span class="badge badge-ghost badge-sm">{{ _('Draft') }}</span>
+                                    <span class="app-badge app-badge-sm">{{ _('Draft') }}</span>
                                 {% elif plan.status == 'inactive' %}
-                                    <span class="badge badge-soft badge-error badge-sm">{{ _('Inactive') }}</span>
+                                    <span class="app-badge app-badge-sm app-badge-error">{{ _('Inactive') }}</span>
                                 {% else %}
-                                    <span class="badge badge-ghost badge-sm">{{ plan.status }}</span>
+                                    <span class="app-badge app-badge-sm">{{ plan.status }}</span>
                                 {% endif %}
-                            </div>
+                            </span>
 
-                            <p class="mt-1 flex flex-wrap gap-x-3 text-xs text-base-content/55">
+                            <span class="app-row-sub flex flex-wrap gap-x-3">
                                 {% if plan.start_date %}
                                     <span class="whitespace-nowrap">{{ _('Start') }}: {{ plan.start_date | jalali_date }}</span>
                                 {% endif %}
                                 {% if plan.end_date %}
                                     <span class="whitespace-nowrap">{{ _('End') }}: {{ plan.end_date | jalali_date }}</span>
                                 {% endif %}
-                            </p>
-                        </div>
+                            </span>
+                        </span>
 
-                        <a href="/user/plans/{{ plan.id }}" class="btn btn-ghost btn-square btn-sm ms-auto" aria-label="{{ _('View') }}">
-                            {{ icon("chevron-right", "size-4 text-base-content/40") }}
-                        </a>
-                    </li>
+                        <span class="app-row-arrow" aria-hidden="true">
+                            {{ icon("chevron-right", "size-4") }}
+                        </span>
+                    </a>
                 {% endfor %}
-            </ul>
+            </div>
         {% else %}
-            <div class="card border border-dashed border-base-300 bg-base-100">
-                <div class="card-body items-center px-6 py-16 text-center">
-                    <span class="grid size-14 place-items-center rounded-full bg-base-200 text-base-content/40" aria-hidden="true">
-                        {{ icon("plans", "size-7") }}
-                    </span>
-                    <h2 class="mt-4 text-lg font-semibold tracking-tight">{{ _('No plans recorded yet!') }}</h2>
-                    <p class="mt-1 max-w-sm text-sm text-base-content/60">
-                        {{
-                            _(
-                                "Your coach hasn't created any plans for you yet. As soon as a new plan is created, it will show up here."
-                            )
-                        }}
-                    </p>
-                </div>
+            <div class="app-empty px-6 py-16">
+                <span class="app-empty-icon" aria-hidden="true">
+                    {{ icon("plans", "size-7") }}
+                </span>
+                <h2 class="app-empty-title">{{ _('No plans recorded yet!') }}</h2>
+                <p class="app-empty-text">
+                    {{
+                        _(
+                            "Your coach hasn't created any plans for you yet. As soon as a new plan is created, it will show up here."
+                        )
+                    }}
+                </p>
             </div>
         {% endif %}
     </div>

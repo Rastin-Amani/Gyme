@@ -8,19 +8,19 @@
         initial=coach.first_name[0] if coach.first_name else '?',
         action_href='/coaches/' ~ coach.id ~ '/edit',
         action_label=_('Edit'),
+        delete_href='/coaches/' ~ coach.id ~ '/confirm-delete',
+        delete_label=_('Delete'),
     ) }}
 
-    <div class="card border border-base-300 bg-base-100">
-        <ul class="list">
-            <li class="list-row items-center">
-                <span class="text-sm text-base-content/60">{{ _('Phone') }}</span>
-                <span class="ms-auto truncate text-sm font-medium">{{ coach.phone or '-' }}</span>
-            </li>
-            <li class="list-row items-center">
-                <span class="text-sm text-base-content/60">{{ _('Email') }}</span>
-                <span class="ms-auto truncate text-sm font-medium">{{ coach.email or '-' }}</span>
-            </li>
-        </ul>
+    <div class="app-card mt-4">
+        <div class="app-info-row">
+            <span class="app-info-label">{{ _('Phone') }}</span>
+            <span class="app-info-value">{{ coach.phone or '-' }}</span>
+        </div>
+        <div class="app-info-row">
+            <span class="app-info-label">{{ _('Email') }}</span>
+            <span class="app-info-value">{{ coach.email or '-' }}</span>
+        </div>
     </div>
 </div>
 {% endblock %}

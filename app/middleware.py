@@ -14,7 +14,8 @@ from app.services.tenants import get_tenant_by_domain
 from app.pb import get_pb, PB_URL
 from app.logging_config import bind_request_context, clear_request_context
 from app.security import is_valid_host
-from app.i18n import LOCALE_COOKIE, _, set_request_locale
+from app.i18n import LOCALE_COOKIE, set_request_locale
+from app.utils import FLASH_COOKIE, read_flash_cookie
 
 # Progress photos, tenant logos and favicons are <img> elements served by
 # PocketBase; CSP must allow that origin (self is the FastAPI app, not PB).
@@ -113,6 +114,8 @@ class TenantMiddleware(BaseHTTPMiddleware):
         # ---- Request ID for correlation ----
         req_id = str(uuid.uuid4())[:8]
         request.state.req_id = req_id
+        flash_raw = request.cookies.get(FLASH_COOKIE)
+        request.state.flash = read_flash_cookie(flash_raw)
 
         # ---- Tenant detection (with Host validation) ----
         # Use X-Forwarded-Host when behind trusted proxy, fallback to Host
@@ -189,72 +192,26 @@ class TenantMiddleware(BaseHTTPMiddleware):
         if is_authenticated and method in ("POST", "PUT", "PATCH", "DELETE"):
             is_exempt = any(path == p or path.startswith(p) for p in CSRF_EXEMPT_PATHS)
             if not is_exempt:
-                # Defense 1: custom header (HTMX sends HX-Request, fetch callers must send X-Requested-With)
-                has_custom_header = (
-                    request.headers.get("hx-request") == "true"
-                    or request.headers.get("x-requested-with") == "XMLHttpRequest"
-                    or request.headers.get("hx-boosted") is not None
+                custom_header = request.headers.get("x-requested-with") in (
+                    "XMLHttpRequest",
+                    "fetch",
                 )
-                # Defense 2: Origin / Referer must match Host when present
                 origin = request.headers.get("origin", "")
                 referer = request.headers.get("referer", "")
                 host_header = request.headers.get("host", "").split(":")[0].lower()
-                origin_ok = True
-                referer_ok = True
-                if origin:
-                    origin_ok = _host_matches(origin, host_header)
-                elif referer:
-                    referer_ok = _host_matches(referer, host_header)
-                # Block if neither custom header nor valid origin/referer
-                # Allow if either custom header present OR origin/referer matches
-                if not has_custom_header and not (origin_ok and referer_ok):
-                    # If both origin and referer missing and no custom header, treat as potential CSRF
-                    # Still allow same-origin form POST without HX header if Origin matches Host (browser sends Origin for POST)
-                    # If browser didn't send Origin/Referer, we require custom header
-                    if not origin and not referer and not has_custom_header:
-                        logger.warning("csrf_blocked_missing_headers", path=path, method=method)
-                        # For HTMX requests, return toast error; for normal, 403
-                        if request.headers.get("hx-request"):
-                            from fastapi.responses import HTMLResponse
-                            import json
-
-                            headers = {
-                                "HX-Trigger": json.dumps(
-                                    {
-                                        "show-toast": {
-                                            "message": _("Invalid request (CSRF)"),
-                                            "type": "error",
-                                        }
-                                    }
-                                )
-                            }
-                            return HTMLResponse(content="", status_code=403, headers=headers)
-                        return JSONResponse(
-                            status_code=403, content={"detail": "CSRF validation failed"}
-                        )
-                if not origin_ok or not referer_ok:
+                origin_ok = _host_matches(origin, host_header) if origin else True
+                referer_ok = _host_matches(referer, host_header) if referer else True
+                same_origin_fetch = request.headers.get("sec-fetch-site") == "same-origin"
+                has_browser_source = bool(origin or referer or same_origin_fetch)
+                if not (custom_header or (has_browser_source and origin_ok and referer_ok)):
                     logger.warning(
-                        "csrf_blocked_origin_mismatch",
+                        "csrf_blocked",
                         path=path,
+                        method=method,
                         origin=origin,
                         referer=referer,
                         host=host_header,
                     )
-                    if request.headers.get("hx-request"):
-                        from fastapi.responses import HTMLResponse
-                        import json
-
-                        headers = {
-                            "HX-Trigger": json.dumps(
-                                {
-                                    "show-toast": {
-                                        "message": _("Invalid request (CSRF)"),
-                                        "type": "error",
-                                    }
-                                }
-                            )
-                        }
-                        return HTMLResponse(content="", status_code=403, headers=headers)
                     return JSONResponse(
                         status_code=403, content={"detail": "CSRF validation failed"}
                     )
@@ -273,20 +230,10 @@ class TenantMiddleware(BaseHTTPMiddleware):
         # Unknown host / unresolved tenant on a private route: never let the
         # request reach handlers that dereference request.state.tenant.id.
         if tenant is None and not is_public and path != "/":
-            if request.headers.get("hx-request") == "true":
-                resp = HTMLResponse(content="", status_code=401)
-                resp.headers["HX-Redirect"] = "/login"
-                return resp
             return RedirectResponse(url="/login", status_code=303)
 
         # If they aren't logged in AND they are trying to access a private route
         if not is_authenticated and not is_public:
-            # 303 (See Other) is the standard for redirecting state changes safely
-            if request.headers.get("hx-request") == "true":
-                # For HTMX, instruct client to redirect via header rather than 303 HTML
-                resp = HTMLResponse(content="", status_code=401)
-                resp.headers["HX-Redirect"] = "/login"
-                return resp
             return RedirectResponse(url="/login", status_code=303)
 
         # ---- Request lifecycle log ----
@@ -321,6 +268,15 @@ class TenantMiddleware(BaseHTTPMiddleware):
             duration_ms=round(elapsed * 1000),
         )
 
+        # One-shot flash toast: clear it after the page that consumed it.
+        set_cookies = (
+            response.headers.getlist("set-cookie")
+            if hasattr(response.headers, "getlist")
+            else [response.headers.get("set-cookie", "")]
+        )
+        if flash_raw and not any(f"{FLASH_COOKIE}=" in c for c in set_cookies):
+            response.delete_cookie(FLASH_COOKIE, path="/")
+
         # ---- Security headers ----
         # Align with OWASP ASVS 14.4.7 / Cheat Sheets
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
@@ -349,8 +305,9 @@ class TenantMiddleware(BaseHTTPMiddleware):
                 )
         except Exception:
             pass
-        # Minimal CSP that allows current stack: HTMX, Alpine, Tailwind CDN not needed but allow self + inline styles/scripts hashed? Keep permissive but block object-src
-        # Current app uses inline scripts for toasts etc., so unsafe-inline required temporarily. Harden gradually via nonces.
+        # CSP: same-origin scripts/styles/fonts; inline scripts stay until the
+        # remaining base.html shell JS (SW registration, iOS overlay) is islandized.
+        # Keep it permissive but block object-src.
         csp = (
             "default-src 'self'; "
             "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://unpkg.com; "

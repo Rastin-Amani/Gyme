@@ -10,10 +10,9 @@ from app.services.plan import (
 )
 from app.services.item import list_items_by_plan
 from ..templates import templates
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import RedirectResponse
 from app.services.trainee import list_trainees, get_trainee_by_id
-from app.utils import hx_toast, hx_toast_now, deny_trainee
-import json
+from app.utils import delete_response, deny_trainee, flash_redirect, pmap
 from structlog import get_logger
 from app.security import (
     pb_escape,
@@ -26,6 +25,29 @@ from app.i18n import _
 logger = get_logger(__name__)
 
 router = APIRouter(tags=["Plans Management"])
+
+
+def _fetch_coaches(pb, tenant):
+    try:
+        return (
+            pb.collection("users")
+            .get_list(
+                page=1,
+                per_page=100,
+                query_params={
+                    "filter": f'tenant="{pb_escape(tenant)}" && role="coach"',
+                    "sort": "first_name",
+                    "fields": "id,first_name,last_name",
+                },
+            )
+            .items
+        )
+    except Exception:
+        return []
+
+
+def _coach_options(pb, tenant, user):
+    return [user] + [c for c in _fetch_coaches(pb, tenant) if c.id != user.id]
 
 
 # ──────────────────────────────────────────────
@@ -44,6 +66,9 @@ def plan_list(
     tenant = request.state.tenant.id
     user = request.state.user
 
+    if user.role == "trainee":
+        return RedirectResponse(url="/user/dashboard")
+
     is_template_bool = str(is_template).lower() in ["true", "1", "yes"]
 
     # Force coach filter: coach sees only their assigned plans
@@ -51,38 +76,43 @@ def plan_list(
         coach_id = user.id
 
     per_page = 5
-    plans = list_plans(
-        pb,
-        tenant,
-        page=page,
-        per_page=per_page,
-        query=query,
-        type=type,
-        coach_id=coach_id,
-        is_template=is_template_bool,
+
+    def fetch_coaches():
+        try:
+            return (
+                pb.collection("users")
+                .get_list(
+                    page=1,
+                    per_page=100,
+                    query_params={
+                        "filter": f'tenant="{pb_escape(tenant)}" && role="coach"',
+                        "sort": "first_name",
+                        "fields": "id,first_name,last_name",
+                    },
+                )
+                .items
+            )
+        except Exception:
+            return []
+
+    plans, coaches = pmap(
+        lambda fn: fn(),
+        [
+            lambda: list_plans(
+                pb,
+                tenant,
+                page=page,
+                per_page=per_page,
+                query=query,
+                type=type,
+                coach_id=coach_id,
+                is_template=is_template_bool,
+            ),
+            fetch_coaches,
+        ],
     )
 
     tenant_name = request.state.tenant
-
-    try:
-        coaches = (
-            pb.collection("users")
-            .get_list(
-                page=1,
-                per_page=100,
-                query_params={
-                    "filter": f'tenant="{pb_escape(tenant)}" && role="coach"',
-                    "sort": "first_name",
-                },
-            )
-            .items
-        )
-    except Exception:
-        coaches = []
-
-    if user.role == "trainee":
-        return RedirectResponse(url="/user/dashboard")
-
     total = plans.total_items if hasattr(plans, "total_items") else 0
     total_pages = max(1, (total + per_page - 1) // per_page)
     logger.info(
@@ -124,31 +154,18 @@ def plan_new_form(request: Request, template: str = Query("false")):
     pb = request.state.pb
     tenant = request.state.tenant.id
     user = request.state.user
-    trainees = list_trainees(pb, tenant)
     is_template = str(template).lower() in ["true", "1", "yes"]
 
     if user.role == "trainee":
         return RedirectResponse(url="/user/dashboard")
 
-    # Fetch coaches (users with role="coach") for this tenant
-    try:
-        coaches = (
-            pb.collection("users")
-            .get_list(
-                page=1,
-                per_page=100,
-                query_params={
-                    "filter": f'tenant="{pb_escape(tenant)}" && role="coach"',
-                    "sort": "first_name",
-                },
-            )
-            .items
-        )
-    except Exception:
-        coaches = []
-
-    # Prepend current user as first option, deduplicate
-    coach_list = [user] + [c for c in coaches if c.id != user.id]
+    trainees, coach_list = pmap(
+        lambda fn: fn(),
+        [
+            lambda: list_trainees(pb, tenant),
+            lambda: _coach_options(pb, tenant, user),
+        ],
+    )
 
     return templates.TemplateResponse(
         request=request,
@@ -220,39 +237,26 @@ def plan_edit_form(request: Request, id: str):
     pb = request.state.pb
     tenant = request.state.tenant.id
     user = request.state.user
-    # Enforce ownership; get_plan_by_id will raise if not in tenant
-    try:
-        plan_data = get_plan_by_id(pb, tenant, id)
-    except Exception:
-        return RedirectResponse(url="/plans")
-    trainees = list_trainees(pb, tenant)
-    tenant_name = request.state.tenant
-
     if user.role == "trainee":
         return RedirectResponse(url="/user/dashboard")
+    # Enforce ownership; get_plan_by_id will raise if not in tenant
+    try:
+        plan_data = get_plan_by_id(pb, tenant, id, expand=False)
+    except Exception:
+        return RedirectResponse(url="/plans")
+    tenant_name = request.state.tenant
+
     # Coach can only edit own plans
     if user.role == "coach" and getattr(plan_data, "coach", None) != user.id:
         return RedirectResponse(url="/plans")
 
-    # Fetch coaches (users with role="coach") for this tenant
-    try:
-        coaches = (
-            pb.collection("users")
-            .get_list(
-                page=1,
-                per_page=100,
-                query_params={
-                    "filter": f'tenant="{pb_escape(tenant)}" && role="coach"',
-                    "sort": "first_name",
-                },
-            )
-            .items
-        )
-    except Exception:
-        coaches = []
-
-    # Prepend current user as first option, deduplicate
-    coach_list = [user] + [c for c in coaches if c.id != user.id]
+    trainees, coach_list = pmap(
+        lambda fn: fn(),
+        [
+            lambda: list_trainees(pb, tenant),
+            lambda: _coach_options(pb, tenant, user),
+        ],
+    )
 
     return templates.TemplateResponse(
         request=request,
@@ -281,37 +285,22 @@ def template_apply_form(request: Request, id: str):
     if user.role == "trainee":
         return RedirectResponse(url="/user/dashboard")
 
-    template = None
-    try:
-        template = get_template_by_id(pb, tenant, id)
-    except Exception:
-        pass
+    def fetch_template():
+        try:
+            return get_template_by_id(pb, tenant, id)
+        except Exception:
+            return None
+
+    template, trainees, coach_list = pmap(
+        lambda fn: fn(),
+        [
+            fetch_template,
+            lambda: list_trainees(pb, tenant),
+            lambda: _coach_options(pb, tenant, user),
+        ],
+    )
     if template is None:
-        return HTMLResponse(
-            status_code=404,
-            headers=hx_toast_now(_("Template not found"), "error"),
-        )
-    trainees = list_trainees(pb, tenant)
-
-    # Fetch coaches (users with role="coach") for this tenant
-    try:
-        coaches = (
-            pb.collection("users")
-            .get_list(
-                page=1,
-                per_page=100,
-                query_params={
-                    "filter": f'tenant="{pb_escape(tenant)}" && role="coach"',
-                    "sort": "first_name",
-                },
-            )
-            .items
-        )
-    except Exception:
-        coaches = []
-
-    # Prepend current user as first option, deduplicate
-    coach_list = [user] + [c for c in coaches if c.id != user.id]
+        return flash_redirect("/plans?is_template=true", _("Template not found"), "error")
 
     return templates.TemplateResponse(
         request=request,
@@ -358,16 +347,9 @@ def template_apply(
             notes=notes,
         )
 
-        # 🟢 SUCCESS: Modal closes, Toast shows, Browser waits 1.2s, then Navigates
-        trigger_data = {
-            "closeModal": True,
-            "show-toast": {
-                "message": _("Plan created from template successfully"),
-                "type": "success",
-            },
-            "delayed-redirect": {"url": f"/plans/{new_plan.id}"},
-        }
-        return HTMLResponse(status_code=204, headers={"HX-Trigger": json.dumps(trigger_data)})
+        return flash_redirect(
+            f"/plans/{new_plan.id}", _("Plan created from template successfully"), "success"
+        )
 
     except Exception as e:
         error_msg = str(e)
@@ -377,10 +359,7 @@ def template_apply(
             user_message = _("Template or trainee not found!")
         elif "400" in error_msg:
             user_message = _("Invalid input. Please check the dates.")
-
-        # 🔴 ERROR: Modal stays open, Toast shows
-        trigger_data = {"show-toast": {"message": user_message, "type": "error"}}
-        return HTMLResponse(status_code=204, headers={"HX-Trigger": json.dumps(trigger_data)})
+        return flash_redirect("/plans?is_template=true", user_message, "error")
 
 
 # ──────────────────────────────────────────────
@@ -410,25 +389,20 @@ def plan_create(
         return denied
 
     # --- Input validation ---
+    form_url = "/plans/new?template=true" if is_template_bool else "/plans/new"
     if not is_template_bool and not trainee:
-        trigger_data = {"show-toast": {"message": _("Select a trainee"), "type": "error"}}
-        return HTMLResponse(status_code=400, headers={"HX-Trigger": json.dumps(trigger_data)})
+        return flash_redirect(form_url, _("Select a trainee"), "error")
     if type not in ALLOWED_PLAN_TYPES:
-        trigger_data = {"show-toast": {"message": _("Invalid plan type"), "type": "error"}}
-        return HTMLResponse(status_code=400, headers={"HX-Trigger": json.dumps(trigger_data)})
+        return flash_redirect(form_url, _("Invalid plan type"), "error")
     if status and status not in ALLOWED_PLAN_STATUS:
         status = "active"
     if days_per_week is not None and not (1 <= days_per_week <= 7):
-        trigger_data = {
-            "show-toast": {"message": _("Days per week must be between 1 and 7"), "type": "error"}
-        }
-        return HTMLResponse(status_code=400, headers={"HX-Trigger": json.dumps(trigger_data)})
+        return flash_redirect(form_url, _("Days per week must be between 1 and 7"), "error")
     if trainee and not is_template_bool:
         try:
             get_trainee_by_id(pb, tenant, trainee)
         except Exception:
-            trigger_data = {"show-toast": {"message": _("Trainee not found"), "type": "error"}}
-            return HTMLResponse(status_code=404, headers={"HX-Trigger": json.dumps(trigger_data)})
+            return flash_redirect(form_url, _("Trainee not found"), "error")
     if coach:
         # Verify coach belongs to tenant
         try:
@@ -463,32 +437,19 @@ def plan_create(
     try:
         create_plan(pb, tenant, data)
 
-        # 🟢 SUCCESS: Toast shows, Browser waits 1.2s, then Navigates
         success_msg = (
             _("New template saved successfully")
             if is_template_bool
             else _("New plan created successfully")
         )
         redirect_url = "/plans?is_template=true" if is_template_bool else "/plans"
-
-        trigger_data = {
-            "show-toast": {"message": success_msg, "type": "success"},
-            "delayed-redirect": {"url": redirect_url},
-        }
-        return HTMLResponse(status_code=204, headers={"HX-Trigger": json.dumps(trigger_data)})
+        return flash_redirect(redirect_url, success_msg, "success")
 
     except Exception as e:
         logger.error(
             "plan.create_failed", error=str(e), tenant=tenant, is_template=is_template_bool
         )
-        # 🔴 ERROR: Stays on page, Toast shows
-        trigger_data = {
-            "show-toast": {
-                "message": _("Error creating. Please check the fields."),
-                "type": "error",
-            }
-        }
-        return HTMLResponse(status_code=204, headers={"HX-Trigger": json.dumps(trigger_data)})
+        return flash_redirect(form_url, _("Error creating. Please check the fields."), "error")
 
 
 # ──────────────────────────────────────────────
@@ -519,38 +480,28 @@ def plan_update(
         return denied
 
     # Verify ownership and role before update
+    edit_url = f"/plans/{id}/edit"
     try:
-        existing = get_plan_by_id(pb, tenant, id)
+        existing = get_plan_by_id(pb, tenant, id, expand=False)
     except Exception:
-        trigger_data = {"show-toast": {"message": _("Plan not found"), "type": "error"}}
-        return HTMLResponse(status_code=404, headers={"HX-Trigger": json.dumps(trigger_data)})
+        return flash_redirect("/plans", _("Plan not found"), "error")
     if getattr(user, "role", None) == "coach" and getattr(existing, "coach", None) != user.id:
-        trigger_data = {"show-toast": {"message": _("Access denied"), "type": "error"}}
-        return HTMLResponse(status_code=403, headers={"HX-Trigger": json.dumps(trigger_data)})
+        return flash_redirect("/plans", _("Access denied"), "error")
     if type not in ALLOWED_PLAN_TYPES:
-        trigger_data = {"show-toast": {"message": _("Invalid plan type"), "type": "error"}}
-        return HTMLResponse(status_code=400, headers={"HX-Trigger": json.dumps(trigger_data)})
+        return flash_redirect(edit_url, _("Invalid plan type"), "error")
     if type != str(getattr(existing, "type", type)):
-        return HTMLResponse(
-            status_code=400,
-            headers=hx_toast_now(_("Plan type cannot be changed after creation"), "error"),
-        )
+        return flash_redirect(edit_url, _("Plan type cannot be changed after creation"), "error")
     if not is_template_bool and not trainee:
-        trigger_data = {"show-toast": {"message": _("Select a trainee"), "type": "error"}}
-        return HTMLResponse(status_code=400, headers={"HX-Trigger": json.dumps(trigger_data)})
+        return flash_redirect(edit_url, _("Select a trainee"), "error")
     if status and status not in ALLOWED_PLAN_STATUS:
         status = getattr(existing, "status", "active")
     if days_per_week is not None and not (1 <= days_per_week <= 7):
-        trigger_data = {
-            "show-toast": {"message": _("Invalid number of days per week"), "type": "error"}
-        }
-        return HTMLResponse(status_code=400, headers={"HX-Trigger": json.dumps(trigger_data)})
+        return flash_redirect(edit_url, _("Invalid number of days per week"), "error")
     if trainee and not is_template_bool:
         try:
             get_trainee_by_id(pb, tenant, trainee)
         except Exception:
-            trigger_data = {"show-toast": {"message": _("Trainee not found"), "type": "error"}}
-            return HTMLResponse(status_code=404, headers={"HX-Trigger": json.dumps(trigger_data)})
+            return flash_redirect(edit_url, _("Trainee not found"), "error")
     if coach:
         try:
             from app.services.coach import get_coach_by_id
@@ -579,22 +530,13 @@ def plan_update(
     }
 
     try:
-        update_plan(pb, tenant, id, data)
+        update_plan(pb, tenant, id, data, verified=True)
 
-        # 🟢 SUCCESS: Toast shows, Browser waits 1.2s, then Navigates
-        trigger_data = {
-            "show-toast": {"message": _("Changes saved successfully"), "type": "success"},
-            "delayed-redirect": {"url": f"/plans/{id}"},
-        }
-        return HTMLResponse(status_code=204, headers={"HX-Trigger": json.dumps(trigger_data)})
+        return flash_redirect(f"/plans/{id}", _("Changes saved successfully"), "success")
 
     except Exception as e:
         logger.error("plan.update_failed", error=str(e), plan_id=id, tenant=tenant)
-        # 🔴 ERROR: Stays on page, Toast shows
-        trigger_data = {
-            "show-toast": {"message": _("Error updating information."), "type": "error"}
-        }
-        return HTMLResponse(status_code=204, headers={"HX-Trigger": json.dumps(trigger_data)})
+        return flash_redirect(edit_url, _("Error updating information."), "error")
 
 
 @router.get("/plans/{id}/confirm-delete")
@@ -615,16 +557,11 @@ def plan_delete(request: Request, id: str):
         denied = deny_trainee(user)
         if denied:
             return denied
-        plan = get_plan_by_id(pb, tenant_id, id)
+        plan = get_plan_by_id(pb, tenant_id, id, expand=False)
         if getattr(user, "role", None) == "coach" and getattr(plan, "coach", None) != user.id:
-            return HTMLResponse(status_code=403, headers=hx_toast_now(_("Access denied"), "error"))
-        delete_plan(pb, tenant_id, id)
-        headers = hx_toast(_("Plan deleted successfully."), "success")
-        trigger_dict = json.loads(headers.get("HX-Trigger", "{}"))
-        trigger_dict["delayed-redirect"] = {"url": "/plans"}
-        headers["HX-Trigger"] = json.dumps(trigger_dict)
-        return HTMLResponse(content="", status_code=200, headers=headers)
+            return delete_response("/plans", _("Access denied"), "error")
+        delete_plan(pb, tenant_id, id, verified=True)
+        return delete_response("/plans", _("Plan deleted successfully."), "success")
     except Exception as e:
         logger.error("plan.delete_failed", error=str(e), plan_id=id)
-        headers = hx_toast(_("Error deleting plan."), "error")
-        return HTMLResponse(content="", status_code=200, headers=headers)
+        return delete_response("/plans", _("Error deleting plan."), "error")

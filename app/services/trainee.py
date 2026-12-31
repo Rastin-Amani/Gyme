@@ -115,6 +115,20 @@ def get_trainee_by_id(pb, tenant, id):
     )
 
 
+def coach_has_trainee(pb, tenant, coach_id, trainee_id):
+    """True when the coach has at least one plan for trainee in this tenant."""
+    safe_coach = pb_escape(str(coach_id)[:30])
+    result = pb.collection("plans").get_list(
+        page=1,
+        per_page=1,
+        query_params={
+            "filter": f'tenant="{pb_escape(tenant)}" && coach="{safe_coach}" && trainee="{pb_escape(trainee_id)}"',
+            "fields": "id",
+        },
+    )
+    return bool(getattr(result, "items", None))
+
+
 def get_trainee_by_user(pb, tenant, user):
     from app.security import pb_escape
 

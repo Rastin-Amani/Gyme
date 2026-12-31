@@ -1,16 +1,14 @@
 from fastapi import APIRouter, Request, Form, Query
 import csv
 import functools
-import json
 from app.services.item import get_item_by_id, create_item, update_item
 from app.services.plan import get_plan_by_id
 from ..templates import templates
-from fastapi.responses import HTMLResponse
-from fastapi.responses import RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 from app.security import sanitize_collection_name
 from structlog import get_logger
 from app.i18n import _
-from app.utils import deny_trainee, hx_toast_now
+from app.utils import delete_response, deny_trainee, flash_redirect
 
 logger = get_logger(__name__)
 
@@ -53,7 +51,7 @@ def item_edit_form(request: Request, plan_type: str = Query(...), plan_id: str =
         return RedirectResponse(url="/user/dashboard")
     # Verify plan belongs to tenant
     try:
-        get_plan_by_id(request.state.pb, tenant, plan_id)
+        get_plan_by_id(request.state.pb, tenant, plan_id, expand=False)
     except Exception:
         return HTMLResponse(content="Plan not found", status_code=404)
 
@@ -78,6 +76,8 @@ def item_edit_form_by_id(request: Request, id: str, plan_type: str = Query(...))
     pb = request.state.pb
     tenant = request.state.tenant.id
     user = request.state.user
+    if user.role == "trainee":
+        return RedirectResponse(url="/user/dashboard")
     try:
         collection_name = sanitize_collection_name(plan_type)
     except ValueError:
@@ -87,9 +87,6 @@ def item_edit_form_by_id(request: Request, id: str, plan_type: str = Query(...))
     except Exception:
         return HTMLResponse(content="Item not found", status_code=404)
     tenant_name = request.state.tenant
-
-    if user.role == "trainee":
-        return RedirectResponse(url="/user/dashboard")
 
     return templates.TemplateResponse(
         request=request,
@@ -123,30 +120,24 @@ def item_delete(request: Request, id: str, plan_type: str = Query(...)):
     try:
         # Verify item ownership before delete
         item = get_item_by_id(pb, tenant, collection_name, id)
-        plan_obj = get_plan_by_id(pb, tenant, getattr(item, "plan", None))
+        plan_obj = get_plan_by_id(pb, tenant, getattr(item, "plan", None), expand=False)
         if getattr(user, "role", None) == "coach" and str(getattr(plan_obj, "coach", "")) != str(
             user.id
         ):
-            return HTMLResponse(status_code=403, headers=hx_toast_now(_("Access denied"), "error"))
+            return delete_response(f"/plans/{plan_obj.id}", _("Access denied"), "error")
         from app.services.item import delete_item
 
+        plan_id = getattr(item, "plan", None)
         delete_item(pb, id, collection_name)
-
-        # 🟢 SUCCESS: Close modal, refresh the list, and show success toast!
-        trigger_data = {
-            "closeModal": True,
-            "refreshList": True,
-            "show-toast": {"message": _("Item deleted successfully."), "type": "success"},
-        }
-        return HTMLResponse(status_code=204, headers={"HX-Trigger": json.dumps(trigger_data)})
+        return delete_response(
+            f"/plans/{plan_id}" if plan_id else "/plans",
+            _("Item deleted successfully."),
+            "success",
+        )
 
     except Exception as e:
         logger.error("item.delete_failed", error=str(e), item_id=id, plan_type=plan_type)
-        # 🔴 ERROR: Keep modal open and show error toast!
-        trigger_data = {
-            "show-toast": {"message": _("Something went wrong. Please try again."), "type": "error"}
-        }
-        return HTMLResponse(status_code=204, headers={"HX-Trigger": json.dumps(trigger_data)})
+        return delete_response("/plans", _("Something went wrong. Please try again."), "error")
 
 
 # Confirm delete modal
@@ -193,11 +184,10 @@ def item_create(
     try:
         collection_name = sanitize_collection_name(plan_type)
     except ValueError:
-        trigger_data = {"show-toast": {"message": _("Invalid plan type"), "type": "error"}}
-        return HTMLResponse(status_code=400, headers={"HX-Trigger": json.dumps(trigger_data)})
+        return flash_redirect("/plans", _("Invalid plan type"), "error")
     # Verify plan belongs to tenant and type matches
     try:
-        plan_obj = get_plan_by_id(pb, tenant, plan)
+        plan_obj = get_plan_by_id(pb, tenant, plan, expand=False)
         if str(getattr(plan_obj, "type", "")) != plan_type:
             raise ValueError("type mismatch")
         # Coach can only add to own plans
@@ -205,12 +195,10 @@ def item_create(
         if getattr(user, "role", None) == "coach" and str(getattr(plan_obj, "coach", "")) != str(
             user.id
         ):
-            trigger_data = {"show-toast": {"message": _("Access denied"), "type": "error"}}
-            return HTMLResponse(status_code=403, headers={"HX-Trigger": json.dumps(trigger_data)})
+            return flash_redirect(f"/plans/{plan}", _("Access denied"), "error")
     except Exception as e:
         logger.warning("item.create_plan_check_failed", error=str(e), plan=plan)
-        trigger_data = {"show-toast": {"message": _("Plan not found"), "type": "error"}}
-        return HTMLResponse(status_code=404, headers={"HX-Trigger": json.dumps(trigger_data)})
+        return flash_redirect("/plans", _("Plan not found"), "error")
     # Input length validation
     if notes:
         notes = str(notes)[:1000]
@@ -254,21 +242,13 @@ def item_create(
 
     try:
         create_item(pb, tenant, collection_name, data)
-
-        # 🟢 SUCCESS: Close modal and show success toast!
-        trigger_data = {
-            "closeModal": True,
-            "show-toast": {"message": _("Item added successfully."), "type": "success"},
-        }
-        return HTMLResponse(status_code=204, headers={"HX-Trigger": json.dumps(trigger_data)})
+        return flash_redirect(f"/plans/{plan}", _("Item added successfully."), "success")
 
     except Exception as e:
         logger.error("item.create_failed", error=str(e), plan_type=plan_type, plan=plan)
-        # 🔴 ERROR: Keep modal open and show error toast!
-        trigger_data = {
-            "show-toast": {"message": _("Something went wrong. Please try again."), "type": "error"}
-        }
-        return HTMLResponse(status_code=204, headers={"HX-Trigger": json.dumps(trigger_data)})
+        return flash_redirect(
+            f"/plans/{plan}", _("Something went wrong. Please try again."), "error"
+        )
 
 
 @router.post("/items/{id}")
@@ -303,24 +283,24 @@ def item_update(
     try:
         collection_name = sanitize_collection_name(plan_type)
     except ValueError:
-        trigger_data = {"show-toast": {"message": _("Invalid plan type"), "type": "error"}}
-        return HTMLResponse(status_code=400, headers={"HX-Trigger": json.dumps(trigger_data)})
+        return flash_redirect("/plans", _("Invalid plan type"), "error")
+    item = None
+    existing_plan = None
     # Verify existing item tenant ownership
     try:
         item = get_item_by_id(pb, tenant, collection_name, id)
-        existing_plan = get_plan_by_id(pb, tenant, getattr(item, "plan", None))
+        existing_plan = get_plan_by_id(pb, tenant, getattr(item, "plan", None), expand=False)
         if getattr(user, "role", None) == "coach" and str(
             getattr(existing_plan, "coach", "")
         ) != str(user.id):
-            return HTMLResponse(status_code=403, headers=hx_toast_now(_("Access denied"), "error"))
+            return flash_redirect(f"/plans/{existing_plan.id}", _("Access denied"), "error")
         # If plan change requested, verify new plan belongs to tenant
         if plan:
-            plan_obj = get_plan_by_id(pb, tenant, plan)
+            plan_obj = get_plan_by_id(pb, tenant, plan, expand=False)
             if str(getattr(plan_obj, "type", "")) != plan_type:
                 raise ValueError("type mismatch")
     except Exception:
-        trigger_data = {"show-toast": {"message": _("Item not found"), "type": "error"}}
-        return HTMLResponse(status_code=404, headers={"HX-Trigger": json.dumps(trigger_data)})
+        return flash_redirect("/plans", _("Item not found"), "error")
 
     # Base data
     data = {"notes": notes}
@@ -365,22 +345,13 @@ def item_update(
             }
         )
 
+    plan_id = plan or getattr(item, "plan", None) or getattr(existing_plan, "id", None)
+    plan_url = f"/plans/{plan_id}" if plan_id else "/plans"
     try:
         # Call your service with CORRECT ORDER: (pb, id, collection_name, data)
         update_item(pb, id, collection_name, data)
-
-        # 🟢 SUCCESS: Close modal, refresh the list, and show success toast!
-        trigger_data = {
-            "closeModal": True,
-            "refreshList": True,
-            "show-toast": {"message": _("Item updated successfully."), "type": "success"},
-        }
-        return HTMLResponse(status_code=204, headers={"HX-Trigger": json.dumps(trigger_data)})
+        return flash_redirect(plan_url, _("Item updated successfully."), "success")
 
     except Exception as e:
         logger.error("item.update_failed", error=str(e), item_id=id, plan_type=plan_type)
-        # 🔴 ERROR: Keep modal open and show error toast!
-        trigger_data = {
-            "show-toast": {"message": _("Something went wrong. Please try again."), "type": "error"}
-        }
-        return HTMLResponse(status_code=204, headers={"HX-Trigger": json.dumps(trigger_data)})
+        return flash_redirect(plan_url, _("Something went wrong. Please try again."), "error")
