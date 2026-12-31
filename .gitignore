@@ -94,3 +94,5 @@ brag-output/frames/
 brag-output/composition/snapshots/
 brag-output/brag.mp4
 brag-output/brag.jpg
+# Local PocketBase data (dev/demo)
+pb_data/
