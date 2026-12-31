@@ -1,10 +1,13 @@
 # fast api imports
+import mimetypes
 import os
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
+from starlette.datastructures import Headers
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.middleware.gzip import GZipMiddleware
+from starlette.staticfiles import NotModifiedResponse
 
 from app.routes import auth
 from .routes import dashboard
@@ -89,13 +92,69 @@ def _asset_version() -> str:
 ASSET_VERSION = _asset_version()
 templates.env.globals["asset_version"] = ASSET_VERSION
 
-# static folder
-app.mount("/static", StaticFiles(directory="app/static"), name="static")
+
+# static folder — serve pre-compressed .br/.gz siblings built by Vite
+class CachedStaticFiles(StaticFiles):
+    def file_response(self, full_path, stat_result, scope, status_code=200):
+        request_headers = Headers(scope=scope)
+        if status_code == 200 and not request_headers.get("range"):
+            accept = request_headers.get("accept-encoding", "")
+            for encoding, suffix in (("br", ".br"), ("gzip", ".gz")):
+                if not _accepts_encoding(accept, encoding):
+                    continue
+                sibling = f"{full_path}{suffix}"
+                try:
+                    sibling_stat = os.stat(sibling)
+                except OSError:
+                    continue
+                response = FileResponse(
+                    sibling,
+                    status_code=status_code,
+                    stat_result=sibling_stat,
+                    media_type=mimetypes.guess_type(full_path)[0] or "application/octet-stream",
+                    headers={
+                        "Content-Encoding": encoding,
+                        "Vary": "Accept-Encoding",
+                    },
+                )
+                # Validate conditional requests against the sibling we serve
+                # (its ETag/mtime differ from the uncompressed file).
+                if self.is_not_modified(response.headers, request_headers):
+                    return NotModifiedResponse(response.headers)
+                return response
+        return super().file_response(full_path, stat_result, scope, status_code)
+
+
+def _accepts_encoding(header_value: str, coding: str) -> bool:
+    explicit = None
+    wildcard = None
+    for part in header_value.split(","):
+        bits = [b.strip().lower() for b in part.split(";")]
+        if not bits or not bits[0]:
+            continue
+        quality = 1.0
+        for param in bits[1:]:
+            if param.startswith("q="):
+                try:
+                    quality = float(param[2:])
+                except ValueError:
+                    quality = 0.0
+        if bits[0] == coding:
+            explicit = quality
+        elif bits[0] == "*":
+            wildcard = quality
+    if explicit is not None:
+        return explicit > 0
+    return wildcard is not None and wildcard > 0
+
+
+app.mount("/static", CachedStaticFiles(directory="app/static"), name="static")
 
 # middleware
 app.add_middleware(TenantMiddleware)
-# Compress text responses: JS/CSS/HTML drop ~70-85% on the wire.
-app.add_middleware(GZipMiddleware, minimum_size=800, compresslevel=6)
+# Compress text responses: JS/CSS/HTML drop ~70-85% on the wire. Level 5 is
+# ~3x faster than 6 for ~3% larger bodies (HTML is the hot compressed path).
+app.add_middleware(GZipMiddleware, minimum_size=800, compresslevel=5)
 
 # include routers
 app.include_router(dashboard.router)
