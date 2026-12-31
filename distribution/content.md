@@ -12,7 +12,7 @@
 **Outline (problem → approach → tradeoffs → result):**
 1. **Problem:** every gym asked for "an app", but one deployed app per gym didn't scale; coaches wanted per-trainee plans, not PDFs.
 2. **Approach:** hostname-based tenancy (`Host` header → PocketBase `tenants`), per-tenant theme/logo/manifest, roles scoped to tenants.
-3. **The stack:** FastAPI routers thin, services own PocketBase queries; HTML over the wire with HTMX + Alpine; Tailwind/daisyUI; PWA/service worker per tenant; i18n (gettext; en/es/tr/hy, all LTR).
+3. **The stack:** FastAPI routers thin, services own PocketBase queries; server-rendered Jinja2 with Svelte 5 islands; Tailwind CSS 4 with Paper & Pine tokens; PWA/service worker per tenant; i18n (gettext; en/es/tr/hy, all LTR).
 4. **Tradeoffs:** trust boundary is the `Host` header (tenant resolution + auth cookie validation via PocketBase `auth_refresh`); external DB (PocketBase) instead of ORM — no migration layer; no `dotenv` auto-loading (explicit `PB_URL`); Swagger/docs gated in prod.
 5. **Result:** ISO-ish per-gym branded installable app from one FastAPI app; open source (ISC), self-hostable via Docker; Docker layer excludes Node — assets pre-built with Vite.
 6. **CTA:** link to repo, docs, Dockerfile; mention gyme.cloud hosted option in one sentence.
@@ -27,9 +27,9 @@
 
 **Suggested framing (the author's own words, not a script):**
 - Point 1: built Gyme because gyms in [region] still run coaching through WhatsApp/PDF; each gym wanted *its own* branded app.
-- Point 2: the interesting engineering bit is hostname-based multi-tenancy + a dynamic per-gym PWA manifest, with PocketBase as the data layer and HTML-over-the-wire (HTMX) for interactivity.
+- Point 2: the interesting engineering bit is hostname-based multi-tenancy + a dynamic per-gym PWA manifest, with PocketBase as the data layer and server-rendered Jinja2 pages enhanced by small Svelte 5 islands.
 - Point 3: honest tradeoffs list (see DISTRIBUTION-REPORT.md): random 15-char initial passwords shown once at account creation (lost ones reset via PocketBase admin), login rate-limited 5 attempts/5 min, no formal Contributing process yet.
-- Point 4: release/roadmap (0.12.0; multilingual en/es/tr/hy/ru, all LTR).
+- Point 4: release/roadmap (0.13.0; multilingual en/es/tr/hy/ru, all LTR).
 - Link: https://github.com/Rastin-Amani/Gyme
 
 **Do NOT:** ask for upvotes, coordinate comments, post AI-generated body.
@@ -46,7 +46,7 @@ Draft body (to be rewritten by author, disclosure first line):
 > coaching platform. Each tenant (gym) gets its own branded PWA on its own
 > domain — trainees get a "today" plan view with a Done button, coaches manage
 > trainees and plans, progress logs compute BMI/BFP/BMR/TDEE/LBM/WHR from body
-> metrics. Stack: FastAPI + HTMX + PocketBase, ships in a Dockerfile. UI is
+> metrics. Stack: FastAPI + Jinja2 + Svelte 5 + PocketBase, ships in a Dockerfile. UI is
 > multilingual (en/es/tr/hy, all LTR). I'm the author — happy to
 > answer setup questions.
 > https://github.com/Rastin-Amani/Gyme
@@ -70,7 +70,7 @@ Draft body (to be rewritten by author, disclosure first line):
 ## 5) Newsletter one-liners (MEDIUM fit)
 
 **Python Weekly / PyCoder's Weekly (suggestion form):**
-"Gyme: multi-tenant gym-coaching platform in FastAPI — per-gym branded PWAs, HTMX front end, PocketBase data layer, i18n (en/es/tr/hy), Docker deploy. https://github.com/Rastin-Amani/Gyme"
+"Gyme: multi-tenant gym-coaching platform in FastAPI — per-gym branded PWAs, Jinja2 + Svelte 5 front end, PocketBase data layer, i18n (en/es/tr/hy), Docker deploy. https://github.com/Rastin-Amani/Gyme"
 
 **Self-hosted newsletter (editorial; verify open/paid):**
 "Self-hosted gym management with per-gym branded PWA, trainee/coach roles, plan templates and progress tracking. ISC, FastAPI, Docker."

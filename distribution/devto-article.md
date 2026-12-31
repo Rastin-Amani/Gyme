@@ -43,13 +43,13 @@ Roles are scoped to the tenant context too: `owner` (the gym), `coach` (their ow
 | Layer | Pick | Why |
 | --- | --- | --- |
 | API/web | FastAPI | thin routers; all PocketBase queries live in `app/services/`, not in routes |
-| Front end | HTMX + Alpine.js | HTML over the wire; no SPA build complexity for server-driven UI |
-| Styling | Tailwind + daisyUI within Vite | one design system, built once, cached everywhere |
+| Front end | Jinja2 SSR + Svelte 5 islands | full-page requests with progressive hydration for rich fields, toasts and dialogs |
+| Styling | Tailwind CSS 4 + Paper & Pine tokens in Vite | one design system, self-hosted fonts, built once and cached |
 | Data | PocketBase (external) | realtime-capable, SQLite-backed per instance; no ORM/migrations to maintain |
 | PWA | per-tenant manifest + service worker | each gym gets an installable, offline-capable home-screen app |
 | i18n | gettext (Babel) | `en` (default), `es`, `tr`, `hy`, `ru` — all LTR with Gregorian dates |
 
-The pleasant surprise: because UI is server-rendered HTML with HTMX for interactivity, a "branded app per gym" is mostly a template concern — theme variables, manifest JSON, and locale plumbing — not N front-end builds.
+The pleasant surprise: because UI is server-rendered HTML with small Svelte islands for interactivity, a "branded app per gym" is mostly a template concern — theme variables, manifest JSON, and locale plumbing — not N front-end builds.
 
 ### Tradeoffs we made (be honest about these)
 
@@ -83,6 +83,6 @@ The pleasant surprise: because UI is server-rendered HTML with HTMX for interact
 
 [ ] Verify gyme.cloud is reachable (or drop the link)
 [ ] Add one real screenshot when available (cover + in-body)
-[ ] Confirm version text (0.12.0) and repo URL
+[ ] Confirm version text (0.13.0) and repo URL
 [ ] Publish with your Dev.to handle; set canonical URL
 [ ] Don't reuse this body on HN/Reddit — those have their own drafts
