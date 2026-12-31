@@ -9,6 +9,8 @@ from app.i18n import _, get_locale, locale_proxy, ngettext
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 templates = Jinja2Templates(directory=os.path.join(BASE_DIR, "templates"))
+# Skip per-render template mtime checks in production (dev keeps live reload).
+templates.env.auto_reload = os.getenv("ENV", "dev").lower() != "production"
 
 # i18n globals — `_`/`ngettext` read the request-scoped locale (contextvar,
 # set by middleware); `locale` exposes metadata (code/direction/native_name).
@@ -27,10 +29,13 @@ def _parse_dt(date_str):
             value = value.replace(tzinfo=None)
         return value
     try:
-        clean = str(date_str).replace("Z", "").strip().split("+")[0]
-        if "." in clean:
-            return datetime.strptime(clean, "%Y-%m-%d %H:%M:%S.%f")
-        return datetime.strptime(clean, "%Y-%m-%d %H:%M:%S")
+        raw = str(date_str).strip()
+        # Date-only strings (birthdate, plan ranges) are rendered as-is by the
+        # filters; don't attempt (and warn about) timestamp parsing for them.
+        if len(raw) == 10 and raw[4] == "-" and raw[7] == "-":
+            return None
+        clean = raw.replace("Z", "").split("+")[0]
+        return datetime.fromisoformat(clean)
     except (ValueError, TypeError):
         from structlog import get_logger
 
