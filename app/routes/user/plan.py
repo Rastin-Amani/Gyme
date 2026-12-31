@@ -21,7 +21,7 @@ def plan_list(request: Request):
     trainee = get_trainee_by_user(pb, tenant, user.id)
     if not trainee:
         return RedirectResponse(url="/login")
-    plans = get_plans_by_trainee(pb, tenant, trainee.id)
+    plans = get_plans_by_trainee(pb, tenant, trainee.id, expand=False)
     tenant_name = request.state.tenant
 
     return templates.TemplateResponse(
@@ -39,14 +39,24 @@ def show_plan_detail(request: Request, id: str):
 
     if user.role != "trainee":
         return RedirectResponse(url="/dashboard")
-    trainee = get_trainee_by_user(pb, tenant, user.id)
+
+    def fetch_plan():
+        try:
+            return get_plan_by_id(pb, tenant, id, expand=False)
+        except Exception:
+            return None
+
+    from app.utils import pmap
+
+    trainee, plan_data = pmap(
+        lambda fn: fn(),
+        [
+            lambda: get_trainee_by_user(pb, tenant, user.id),
+            fetch_plan,
+        ],
+    )
     if not trainee:
         return RedirectResponse(url="/login")
-    plan_data = None
-    try:
-        plan_data = get_plan_by_id(pb, tenant, id)
-    except Exception:
-        pass
     if plan_data is None:
         return RedirectResponse(url="/user/plans")
     # Ensure plan belongs to this trainee

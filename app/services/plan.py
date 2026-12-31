@@ -1,15 +1,15 @@
 from app.security import pb_escape, ALLOWED_PLAN_TYPES, sanitize_collection_name
 
 
-def get_plans_by_trainee(pb, tenant, trainee_id):
+def get_plans_by_trainee(pb, tenant, trainee_id, expand=True):
     """Fetch all plans for a specific trainee within a tenant."""
-    return pb.collection("plans").get_full_list(
-        query_params={
-            "filter": f'tenant="{pb_escape(tenant)}" && trainee="{pb_escape(trainee_id)}"',
-            "sort": "-created",
-            "expand": "trainee,coach,trainee.user",
-        }
-    )
+    query_params = {
+        "filter": f'tenant="{pb_escape(tenant)}" && trainee="{pb_escape(trainee_id)}"',
+        "sort": "-created",
+    }
+    if expand:
+        query_params["expand"] = "trainee,coach,trainee.user"
+    return pb.collection("plans").get_full_list(query_params=query_params)
 
 
 def list_plans(
@@ -69,11 +69,14 @@ def list_plans(
     )
 
 
-def get_plan_by_id(pb, tenant, id):
+def get_plan_by_id(pb, tenant, id, expand=True):
     """Get a single plan by ID."""
+    query_params = (
+        {"expand": "trainee,coach,trainee.user", "fields": "*,expand.*"} if expand else {}
+    )
     return pb.collection("plans").get_first_list_item(
         f'tenant="{pb_escape(tenant)}" && id="{pb_escape(id)}"',
-        query_params={"expand": "trainee,coach,trainee.user", "fields": "*,expand.*"},
+        query_params=query_params,
     )
 
 
@@ -81,7 +84,6 @@ def get_template_by_id(pb, tenant, id):
     """Get a single template by ID (templates are stored in plans collection with is_template=true)."""
     return pb.collection("plans").get_first_list_item(
         f'tenant="{pb_escape(tenant)}" && id="{pb_escape(id)}" && is_template=true',  # 🟢 NO QUOTES
-        query_params={"expand": "trainee,coach,trainee.user"},
     )
 
 
@@ -94,10 +96,11 @@ def create_plan(pb, tenant, data: dict):
     return pb.collection("plans").create(payload)
 
 
-def update_plan(pb, tenant, plan_id, data: dict):
+def update_plan(pb, tenant, plan_id, data: dict, verified: bool = False):
     """Update an existing plan - verifies tenant ownership."""
     # Verify tenant owns plan before update (prevent IDOR)
-    get_plan_by_id(pb, tenant, plan_id)
+    if not verified:
+        get_plan_by_id(pb, tenant, plan_id)
     # Sanitize data: only allow safe fields, tenant/is_template not overwriteable arbitrarily
     safe_data = {}
     allowed = {
@@ -126,9 +129,10 @@ def update_plan(pb, tenant, plan_id, data: dict):
     return pb.collection("plans").update(pb_escape(plan_id), safe_data)
 
 
-def delete_plan(pb, tenant, plan_id):
+def delete_plan(pb, tenant, plan_id, verified: bool = False):
     """Delete a plan by ID - verifies tenant ownership."""
-    get_plan_by_id(pb, tenant, plan_id)
+    if not verified:
+        get_plan_by_id(pb, tenant, plan_id)
     return pb.collection("plans").delete(pb_escape(plan_id))
 
 
