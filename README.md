@@ -40,7 +40,7 @@ or use the [managed cloud](https://app.gyme.cloud) and skip the server work.
 </p>
 
 <p align="center">
-  <sub>v0.12.0 · pre-1.0 · ISC licensed · 89 tests · CI runs ruff, black and pytest</sub>
+  <sub>v0.13.0 · pre-1.0 · ISC licensed · 101 tests · CI runs ruff, black and pytest</sub>
 </p>
 
 ## Contents

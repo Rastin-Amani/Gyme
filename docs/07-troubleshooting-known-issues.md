@@ -2,7 +2,7 @@
 
 **Verification status:** every issue below was confirmed by reading the source
 of the tree released as 0.9.1 (verified 2026-09-25); the current tree is
-0.12.0, the current release of the corrected pre-1.0 line. File/line
+0.13.0, the current release of the corrected pre-1.0 line. File/line
 references are included so each claim can be checked. Issues are numbered;
 other documents reference these numbers. Statuses: **OPEN** (still true),
 **RESOLVED** (fixed in the current tree), **PARTIAL**.
@@ -198,8 +198,8 @@ Fixed in 0.9.1 (issue #6): the profile link now targets `/change-password`.
 
 - **Evidence (historical):** `APP_VERSION = "0.9.0"` (`main.py`),
   `app/version.text` `"0.8.1"`, and `base.html` registered `/sw.js?v=0.8.1`.
-- **Current code:** `APP_VERSION = "0.12.0"` (`main.py`), `app/version.text` is
-  `"0.12.0"` (single source, quoted value), and `base.html` registers
+- **Current code:** `APP_VERSION = "0.13.0"` (`main.py`), `app/version.text` is
+  `"0.13.0"` (single source, quoted value), and `base.html` registers
   `/sw.js?v={{ asset_version }}` — the build-derived `ASSET_VERSION` bound in
   `main.py`, which also stamps the CSS/JS URLs.
 - **Impact (today):** none — version strings are consistent and cache
@@ -338,6 +338,6 @@ Fixed in 0.9.1 (issue #6): the profile link now targets `/change-password`.
 | | |
 | --- | --- |
 | Completeness | Complete for current scope (no screenshots; UI described textually) |
-| Verification | Code-verified against the current working tree (version 0.9.1, 2026-09-25); live-runtime behavior and PocketBase instance settings are marked **Unverified** where applicable |
-| Last verified | 2026-09-25 |
+| Verification | Code-verified against the current working tree (version 0.13.0, 2026-12-31); live-runtime behavior and PocketBase instance settings are marked **Unverified** where applicable |
+| Last verified | 2026-12-31 |
 | Known conflicts resolved | Implementation preferred over `AGENTS.md` where they disagreed (issue #9, now updated); conflicts that couldn't be resolved from the repo alone (PocketBase API rules, existence of a `coaches` collection) are flagged rather than guessed |
