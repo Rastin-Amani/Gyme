@@ -138,6 +138,26 @@ def test_tenants_lookup_uses_get_pb_and_keeps_escape():
     assert "is_valid_host" in src
 
 
+def test_dev_preview_host_aliases_local_tenant(monkeypatch):
+    import asyncio
+    from types import SimpleNamespace
+    from app.services import tenants
+
+    monkeypatch.setattr(tenants, "_IS_PROD", False)
+    tenants._tenant_cache.clear()
+    monkeypatch.setattr(
+        tenants,
+        "_lookup_tenant",
+        lambda domain: SimpleNamespace(id="t1") if domain == "127.0.0.1" else None,
+    )
+    tenant = asyncio.run(tenants.get_tenant_by_domain("openchamber-preview.localhost"))
+    assert tenant is not None and tenant.id == "t1"
+    tenants._tenant_cache.clear()
+
+    monkeypatch.setattr(tenants, "_IS_PROD", True)
+    assert asyncio.run(tenants.get_tenant_by_domain("openchamber-preview.localhost")) is None
+
+
 # --- Issue #12: debug-coach-stats is dev-only ----------------------------
 
 

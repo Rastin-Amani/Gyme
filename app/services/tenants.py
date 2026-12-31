@@ -1,3 +1,4 @@
+import os
 import time
 import threading
 
@@ -12,6 +13,7 @@ _TENANT_TTL = 60.0
 _TENANT_MISS_TTL = 5.0
 _tenant_cache: dict = {}
 _cache_lock = threading.Lock()
+_IS_PROD = os.getenv("ENV", "dev").lower() == "production"
 
 
 def _lookup_tenant(domain: str):
@@ -33,6 +35,15 @@ async def get_tenant_by_domain(domain: str):
         if entry and entry[0] > now:
             return entry[1]
     tenant = await run_in_threadpool(_lookup_tenant, domain)
+    # Dev convenience: OpenChamber preview proxies the app as *.localhost, so
+    # resolve loopback aliases to the canonical local tenant (never in prod).
+    if tenant is None and not _IS_PROD and (domain == "localhost" or domain.endswith(".localhost")):
+        for alias in ("127.0.0.1", "localhost"):
+            if alias == domain:
+                continue
+            tenant = await run_in_threadpool(_lookup_tenant, alias)
+            if tenant is not None:
+                break
     with _cache_lock:
         _tenant_cache[domain] = (
             now + (_TENANT_TTL if tenant is not None else _TENANT_MISS_TTL),
