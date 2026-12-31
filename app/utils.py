@@ -31,6 +31,11 @@ def deny_trainee(user):
     return None
 
 
+# Shared bounded pool: PB calls are independent I/O. Reusing workers avoids
+# spawning/tearing down threads on every page request.
+_EXECUTOR = ThreadPoolExecutor(max_workers=8, thread_name_prefix="gyme-pb")
+
+
 def pmap(fn, items, workers: int = 8):
     """Bounded parallel map, results in input order.
 
@@ -41,5 +46,7 @@ def pmap(fn, items, workers: int = 8):
     items = list(items)
     if len(items) <= 1:
         return [fn(item) for item in items]
+    if workers <= 8:
+        return list(_EXECUTOR.map(fn, items))
     with ThreadPoolExecutor(max_workers=min(workers, len(items))) as pool:
         return list(pool.map(fn, items))
